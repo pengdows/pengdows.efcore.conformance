@@ -2,16 +2,20 @@
 
 Independent black-box conformance testing for relational EF Core 10 providers. Tests call documented EF Core APIs and assert observable behavior. They do not inspect generated SQL, provider internals, or provider service registrations.
 
-## Current conformance status (2026-11-04)
+## Current conformance status (2026-11-18)
 
-This EF Core 10 suite remains incomplete. The upstream inventory contains 18,795 API entries; 17,959 have explicit exclusions, 432 applicable entries have API-specific test selectors, and 417 overloaded entries remain unverified by signature. Two configuration domains are complete; 20 of the 22 broad behavior domains remain partial. A deliberate SQLite collation mutant now proves that the harness detects a supported-feature defect. The latest four-provider validation is recorded in [`manifests/efcore-10-validation-2026-11-04.json`](manifests/efcore-10-validation-2026-11-04.json); the executable gate output is [`manifests/ef10-contract-audit-2026-11-04.json`](manifests/ef10-contract-audit-2026-11-04.json).
+This EF Core 10 suite remains incomplete. The upstream inventory contains 18,795 API entries: 17,945 have explicit exclusions and all 850 applicable entries have API-specific selectors, with no unverified overloads or uncovered applicable APIs. Eleven of the 22 broad behavior domains are complete and eleven remain partial. The 2026-11-18 gate is [`manifests/ef10-validation-2026-11-18.json`](manifests/ef10-validation-2026-11-18.json). It links 586 test methods and combines four full provider runs; two additional shadow-property/query-filter tests pass in focused runs on all four providers and await the next full run. See [`manifests/IMPLEMENTATION.md`](manifests/IMPLEMENTATION.md) for remaining work and current results.
 
 | Provider | Cases | Pass | Fail | Unsupported | Skipped/inconclusive |
 |---|---:|---:|---:|---:|---:|
-| Microsoft EF Core SQLite 10.0.14 | 491 | 460 | 9 | 22 | 0 |
-| pengdows ADO.NET SQLite 1.0.0 | 491 | 465 | 4 | 22 | 0 |
-| DuckDB.EFCore reference 1.0.7 | 609 | 547 | 35 | 21 | 6 |
-| pengdows ADO.NET DuckDB 1.0.0 | 609 | 546 | 14 | 49 | 0 |
+| Microsoft EF Core SQLite 10.0.14 | 624 | 592 | 7 | 24 | 1 |
+| pengdows ADO.NET SQLite 1.0.0 | 624 | 598 | 0 | 24 | 0 |
+| DuckDB.EFCore reference 1.0.7 | 810 | 647 | 100 | 42 | 19 |
+| pengdows ADO.NET DuckDB 1.0.0 | 810 | 720 | 29 | 50 | 9 |
+
+Provider pass counts are not a parity verdict. The current DuckDB Release comparison matches all 810 cases after normalizing provider-local native-type probe indices. The candidate passes all 647 of the reference's passing cases, with zero reference-pass gaps and zero candidate-only hard failures; it also has 73 candidate-only passes. There are 31 shared failures, 42 capabilities unsupported on both, and 8 capability differences. The candidate's 29 failures are all also failures or non-passing outcomes on the reference. The matrix lists each provider's passing cases, their intersection, provider-only passes, jointly unsupported cases, capability differences, and failures. See `SharedPassCases`, `CandidateOnlyPassCases`, `ReferenceOnlyPassCases`, `UnsupportedOnBoth`, `CapabilityDifferences`, and `Results` in the comparison JSON. `ReferencePassGaps` and `MeetsOrExceedsReference` state whether the candidate meets the strict baseline. Evidence: `/tmp/pengdows-duckdb-release-comparison-20261118.json`.
+
+Per-test timing is captured around the test method invocation and excludes test construction, setup, cleanup, and teardown. Comparison reports list each matched test's candidate and reference method-body duration and their delta; suite totals are not used as provider performance comparisons. Cases that do not pass on both providers are still listed for capability analysis, but performance comparisons should focus on the shared passing cases.
 
 ## Architecture and status
 

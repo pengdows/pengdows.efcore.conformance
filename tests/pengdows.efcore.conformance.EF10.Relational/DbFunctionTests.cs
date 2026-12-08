@@ -10,7 +10,7 @@ public sealed class DbFunctionTests
 {
     [Fact]
     [CapabilityRequirement("schema-qualified-functions")]
-    [BehavioralCoverage("EF10-DB-FUNCTION-SCHEMA-ASYNC", "Microsoft.EntityFrameworkCore.DbFunctionAttribute.Schema", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    [BehavioralCoverage("EF10-DB-FUNCTION-SCHEMA-ASYNC", ".ctor(System.String name, System.String schema = null)", "Microsoft.EntityFrameworkCore.DbFunctionAttribute System.String Schema get; set;", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task SchemaQualifiedDbFunction_TranslatesThroughPublicQueryApi()
     {
         ProviderTestRuntime.RequireCapability("schema-qualified-functions");
@@ -60,7 +60,7 @@ public sealed class DbFunctionTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DB-FUNCTION-ATTRIBUTE-ASYNC", "Microsoft.EntityFrameworkCore.DbFunctionAttribute", "Microsoft.EntityFrameworkCore.DbFunctionAttribute..ctor", "Microsoft.EntityFrameworkCore.DbFunctionAttribute.Name", "Microsoft.EntityFrameworkCore.DbFunctionAttribute.IsBuiltIn", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "System.Linq.Queryable.Where", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    [BehavioralCoverage("EF10-DB-FUNCTION-ATTRIBUTE-ASYNC", "Microsoft.EntityFrameworkCore.DbFunctionAttribute .ctor()", "Microsoft.EntityFrameworkCore.DbFunctionAttribute.Name", "Microsoft.EntityFrameworkCore.DbFunctionAttribute.IsBuiltIn", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "System.Linq.Queryable.Where", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DbFunctionAttribute_TranslatesBuiltInFunctionInAsyncPredicate()
     {
         ProviderTestRuntime.RequireCapability("relational");

@@ -106,6 +106,38 @@ public sealed class QueryTests
     }
 
     [Fact]
+    [BehavioralCoverage("EF10-QUERY-MATH-SQRT-ASYNC", "System.Math.Abs(System.Int32)", "System.Math.Sqrt(System.Double)", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task MathSqrtAndAbsTranslateForNegativeInputAsynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync([new Person { Id = id, Name = "sqrt negative boundary", Age = -81 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => Math.Sqrt(Math.Abs((double)person.Age)))
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(9d, actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-MATH-SQRT-SYNC", "System.Math.Abs(System.Int32)", "System.Math.Sqrt(System.Double)", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task MathSqrtAndAbsTranslateForNegativeInputSynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync([new Person { Id = id, Name = "sqrt negative boundary", Age = -81 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => Math.Sqrt(Math.Abs((double)person.Age)))
+            .Single();
+
+        Assert.Equal(9d, actual);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-QUERY-DATETIME-MICRO-NANOSECOND-ASYNC", "System.DateTime.Microsecond", "System.DateTime.Nanosecond", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DateTimeMicrosecondAndNanosecondTranslateAsynchronously()
     {
@@ -156,6 +188,278 @@ public sealed class QueryTests
     }
 
     [Fact]
+    [BehavioralCoverage("EF10-QUERY-TEMPORAL-ARITHMETIC-ASYNC", "System.DateTime.AddDays(System.Double)", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task DateTimeAddDaysTranslatesInServerProjectionAsynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedTemporalArithmeticProbeAsync(id);
+        await using var query = ProviderTestRuntime.CreateContext();
+        var stored = await query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id)
+            .Select(record => record.DateTimeValue!.Value)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        var actual = await query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id)
+            .Select(record => record.DateTimeValue!.Value.AddDays(3))
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(stored.AddDays(3), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-TEMPORAL-ARITHMETIC-SYNC", "System.DateTime.AddDays(System.Double)", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task DateTimeAddDaysTranslatesInServerProjectionSynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedTemporalArithmeticProbeAsync(id);
+        await using var query = ProviderTestRuntime.CreateContext();
+        var stored = query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id)
+            .Select(record => record.DateTimeValue!.Value)
+            .Single();
+
+        var actual = query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id)
+            .Select(record => record.DateTimeValue!.Value.AddDays(3))
+            .Single();
+
+        Assert.Equal(stored.AddDays(3), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-CHARACTER-INDEXER-ASYNC", "System.String.get_Chars(System.Int32)", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task StringIndexerProjectsACharacterAsynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync([new Person { Id = id, Name = "λambda", Age = 1 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => person.Name[0])
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal('λ', actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-CHARACTER-INDEXER-SYNC", "System.String.get_Chars(System.Int32)", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task StringIndexerProjectsACharacterSynchronously()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync([new Person { Id = id, Name = "λambda", Age = 1 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => person.Name[0])
+            .Single();
+
+        Assert.Equal('λ', actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-DATETIMEOFFSET-DURATION-PARAMETER-ASYNC", "System.DateTimeOffset.op_Equality", "System.TimeSpan.op_Equality", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync")]
+    public async Task DateTimeOffsetAndDurationParametersMatchStoredValuesAsynchronously()
+    {
+        var id = Guid.NewGuid();
+        var offset = new DateTimeOffset(2024, 2, 29, 13, 14, 15, TimeSpan.Zero);
+        var duration = TimeSpan.FromHours(1) + TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(3);
+        await SeedTemporalParameterProbeAsync(id, offset, duration);
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var count = await query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id
+                && record.OffsetDateTimeValue == offset
+                && record.Duration == duration)
+            .CountAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-DATETIMEOFFSET-DURATION-PARAMETER-SYNC", "System.DateTimeOffset.op_Equality", "System.TimeSpan.op_Equality", "System.Linq.Queryable.Count")]
+    public async Task DateTimeOffsetAndDurationParametersMatchStoredValuesSynchronously()
+    {
+        var id = Guid.NewGuid();
+        var offset = new DateTimeOffset(2024, 2, 29, 13, 14, 15, TimeSpan.Zero);
+        var duration = TimeSpan.FromHours(1) + TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(3);
+        await SeedTemporalParameterProbeAsync(id, offset, duration);
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var count = query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == id
+                && record.OffsetDateTimeValue == offset
+                && record.Duration == duration)
+            .Count();
+
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-TOPLEVEL-PROJECTION-ASYNC", "System.Numerics.BigInteger..ctor(System.Int32)", "System.Numerics.BigInteger.Abs", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task BigIntegerArithmeticRunsInTheTopLevelClientProjectionAsynchronously()
+    {
+        var id = Guid.NewGuid();
+        var adjustment = new System.Numerics.BigInteger(5);
+        await SeedAsync([new Person { Id = id, Name = "BigInteger client projection", Age = -7 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => System.Numerics.BigInteger.Abs(new System.Numerics.BigInteger(person.Age)) + adjustment)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new System.Numerics.BigInteger(12), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-TOPLEVEL-PROJECTION-SYNC", "System.Numerics.BigInteger..ctor(System.Int32)", "System.Numerics.BigInteger.Abs", "System.Linq.Queryable.Single")]
+    public async Task BigIntegerArithmeticRunsInTheTopLevelClientProjectionSynchronously()
+    {
+        var id = Guid.NewGuid();
+        var adjustment = new System.Numerics.BigInteger(5);
+        await SeedAsync([new Person { Id = id, Name = "BigInteger client projection", Age = -7 }]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => System.Numerics.BigInteger.Abs(new System.Numerics.BigInteger(person.Age)) + adjustment)
+            .Single();
+
+        Assert.Equal(new System.Numerics.BigInteger(12), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-SERVER-PREDICATE-ASYNC", "System.Numerics.BigInteger.op_GreaterThan", "System.Linq.Queryable.Where", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync")]
+    public async Task BigIntegerServerPredicateMatchesValuesAboveBoundaryAsynchronously()
+    {
+        var matching = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = 42 };
+        var other = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = 7 };
+        await SeedNullableRecordsAsync(matching, other);
+        var threshold = new System.Numerics.BigInteger(41);
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var count = await query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == matching.Id && new System.Numerics.BigInteger(record.Integer!.Value) > threshold)
+            .CountAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-SERVER-PREDICATE-SYNC", "System.Numerics.BigInteger.op_GreaterThan", "System.Linq.Queryable.Where", "System.Linq.Queryable.Count")]
+    public async Task BigIntegerServerPredicateMatchesValuesAboveBoundarySynchronously()
+    {
+        var matching = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = 42 };
+        var other = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = 7 };
+        await SeedNullableRecordsAsync(matching, other);
+        var threshold = new System.Numerics.BigInteger(41);
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var count = query.NullableScalarRecords.AsNoTracking()
+            .Where(record => record.Id == matching.Id && new System.Numerics.BigInteger(record.Integer!.Value) > threshold)
+            .Count();
+
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-SERVER-PROJECTION-ASYNC", "System.Numerics.BigInteger..ctor(System.Int32)", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task BigIntegerIsConstructedInServerProjectionAsynchronously()
+    {
+        var record = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = int.MaxValue };
+        await SeedNullableRecordsAsync(record);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.NullableScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id)
+            .Select(item => new System.Numerics.BigInteger(item.Integer!.Value))
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new System.Numerics.BigInteger(int.MaxValue), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BIGINTEGER-SERVER-PROJECTION-SYNC", "System.Numerics.BigInteger..ctor(System.Int32)", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task BigIntegerIsConstructedInServerProjectionSynchronously()
+    {
+        var record = new NullableScalarRecord { Id = Guid.NewGuid(), Integer = int.MaxValue };
+        await SeedNullableRecordsAsync(record);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.NullableScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id)
+            .Select(item => new System.Numerics.BigInteger(item.Integer!.Value))
+            .Single();
+
+        Assert.Equal(new System.Numerics.BigInteger(int.MaxValue), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-ENUM-PARAMETER-ASYNC", "System.Linq.Queryable.Where", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task EnumPredicateBindsAndMatchesTheConfiguredValueAsynchronously()
+    {
+        var record = CreateDateOnlyRecords()[1];
+        await SeedScalarRecordsAsync([record]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.ScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id && item.Mood == TestMood.Curious)
+            .Select(item => item.Mood)
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(TestMood.Curious, actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-ENUM-PARAMETER-SYNC", "System.Linq.Queryable.Where", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task EnumPredicateBindsAndMatchesTheConfiguredValueSynchronously()
+    {
+        var record = CreateDateOnlyRecords()[0];
+        await SeedScalarRecordsAsync([record]);
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.ScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id && item.Mood == TestMood.Calm)
+            .Select(item => item.Mood)
+            .Single();
+
+        Assert.Equal(TestMood.Calm, actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BYTEARRAY-PARAMETER-ASYNC", "System.Linq.Queryable.Where", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync")]
+    public async Task ByteArrayEqualityPredicateBindsTheWholeValueAsynchronously()
+    {
+        var (matching, other, expected) = await SeedByteArrayPredicateProbeAsync();
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = await query.NullableScalarRecords.AsNoTracking()
+            .Where(record => (record.Id == matching || record.Id == other) && record.Payload == expected)
+            .Select(record => record.Id)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { matching }, actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BYTEARRAY-PARAMETER-SYNC", "System.Linq.Queryable.Where", "System.Linq.Queryable.ToArray")]
+    public async Task ByteArrayEqualityPredicateBindsTheWholeValueSynchronously()
+    {
+        var (matching, other, expected) = await SeedByteArrayPredicateProbeAsync();
+        await using var query = ProviderTestRuntime.CreateContext();
+
+        var actual = query.NullableScalarRecords.AsNoTracking()
+            .Where(record => (record.Id == matching || record.Id == other) && record.Payload == expected)
+            .Select(record => record.Id)
+            .ToArray();
+
+        Assert.Equal(new[] { matching }, actual);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-QUERY-DATEONLY-TRANSLATIONS-ASYNC", "System.DateOnly.ToDateTime", "System.DateOnly.DayNumber", "System.DateOnly.AddDays", "System.DateOnly.Month", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync")]
     public async Task DateOnlyToDateTimeAndDayNumberTranslateAsynchronously()
     {
@@ -203,6 +507,88 @@ public sealed class QueryTests
                 new DateOnlyQueryResult(new DateTime(2025, 3, 1), 366, new DateOnly(2025, 3, 2), 3)
             },
             actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-MATH-DECIMAL-SYNC", "System.Math.Abs(System.Decimal)", "System.Math.Ceiling(System.Decimal)", "System.Math.Floor(System.Decimal)", "System.Linq.Queryable.Select", "System.Linq.Queryable.Single")]
+    public async Task DecimalMathFunctions_TranslateSynchronously()
+    {
+        var record = new ScalarRecord { Id = Guid.NewGuid(), Amount = -12.75m, ConvertedAmount = 0m };
+        await SeedScalarRecordsAsync([record]);
+        await using var context = ProviderTestRuntime.CreateContext();
+        var actual = context.ScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id)
+            .Select(item => new DecimalMathResult(Math.Abs(item.Amount), Math.Ceiling(item.Amount), Math.Floor(item.Amount)))
+            .Single();
+
+        Assert.Equal(new DecimalMathResult(12.75m, -12m, -13m), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-MATH-DECIMAL-ASYNC", "System.Math.Abs(System.Decimal)", "System.Math.Ceiling(System.Decimal)", "System.Math.Floor(System.Decimal)", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task DecimalMathFunctions_TranslateAsynchronously()
+    {
+        var record = new ScalarRecord { Id = Guid.NewGuid(), Amount = -12.75m, ConvertedAmount = 0m };
+        await SeedScalarRecordsAsync([record]);
+        await using var context = ProviderTestRuntime.CreateContext();
+        var actual = await context.ScalarRecords.AsNoTracking()
+            .Where(item => item.Id == record.Id)
+            .Select(item => new DecimalMathResult(Math.Abs(item.Amount), Math.Ceiling(item.Amount), Math.Floor(item.Amount)))
+            .SingleAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DecimalMathResult(12.75m, -12m, -13m), actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BITWISE-SYNC", "System.Linq.Expressions.Expression.And", "System.Linq.Expressions.Expression.Or", "System.Linq.Expressions.Expression.ExclusiveOr", "System.Linq.Queryable.Select", "System.Linq.Queryable.ToArray")]
+    public async Task BitwiseIntegerOperators_TranslateSynchronously()
+    {
+        var batch = Guid.NewGuid().ToString("N");
+        await SeedAsync(new[]
+        {
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-five", Age = 5 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-six", Age = 6 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-ten", Age = 10 }
+        });
+        await using var context = ProviderTestRuntime.CreateContext();
+        var actual = context.People.AsNoTracking()
+            .Where(person => person.Name.StartsWith(batch))
+            .OrderBy(person => person.Age)
+            .Select(person => new BitwiseQueryResult(person.Age, person.Age & 3, person.Age | 8, person.Age ^ 3))
+            .ToArray();
+
+        Assert.Equal(new[]
+        {
+            new BitwiseQueryResult(5, 1, 13, 6),
+            new BitwiseQueryResult(6, 2, 14, 5),
+            new BitwiseQueryResult(10, 2, 10, 9)
+        }, actual);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-BITWISE-ASYNC", "System.Linq.Expressions.Expression.And", "System.Linq.Expressions.Expression.Or", "System.Linq.Expressions.Expression.ExclusiveOr", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync")]
+    public async Task BitwiseIntegerOperators_TranslateAsynchronously()
+    {
+        var batch = Guid.NewGuid().ToString("N");
+        await SeedAsync(new[]
+        {
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-five", Age = 5 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-six", Age = 6 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-ten", Age = 10 }
+        });
+        await using var context = ProviderTestRuntime.CreateContext();
+        var actual = await context.People.AsNoTracking()
+            .Where(person => person.Name.StartsWith(batch))
+            .OrderBy(person => person.Age)
+            .Select(person => new BitwiseQueryResult(person.Age, person.Age & 3, person.Age | 8, person.Age ^ 3))
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[]
+        {
+            new BitwiseQueryResult(5, 1, 13, 6),
+            new BitwiseQueryResult(6, 2, 14, 5),
+            new BitwiseQueryResult(10, 2, 10, 9)
+        }, actual);
     }
 
     [Fact]
@@ -854,7 +1240,7 @@ public sealed class QueryTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-QUERY-AGGREGATES-ASYNC", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SumAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AverageAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MinAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MaxAsync")]
+    [BehavioralCoverage("EF10-QUERY-AGGREGATES-ASYNC", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync", "System.Threading.Tasks.Task<System.Int32> CountAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Int32> CountAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Int64> LongCountAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Int64> LongCountAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Boolean> AnyAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Boolean> AnyAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> FirstAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> FirstAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> FirstOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> FirstOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> LastAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> LastAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> LastOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> LastOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> SingleAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> SingleAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> SingleOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> SingleOrDefaultAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> MinAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TResult> MinAsync<TSource, TResult>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, TResult>> selector, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TSource> MaxAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<TResult> MaxAsync<TSource, TResult>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, TResult>> selector, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SumAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AverageAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MinAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.MaxAsync")]
     public async Task Aggregates_ReturnExpectedValuesAsynchronously()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -868,6 +1254,26 @@ public sealed class QueryTests
         await using var query = ProviderTestRuntime.CreateContext();
         var people = query.People.Where(person => person.Name.StartsWith(batch));
         Assert.Equal(5, await people.CountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(3, await people.CountAsync(person => person.Age == 30, TestContext.Current.CancellationToken));
+        Assert.True(await people.AnyAsync(TestContext.Current.CancellationToken));
+        Assert.True(await people.AnyAsync(person => person.Age == 20, TestContext.Current.CancellationToken));
+        Assert.Equal(5L, await people.LongCountAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(3L, await people.LongCountAsync(person => person.Age == 30, TestContext.Current.CancellationToken));
+        Assert.Equal(20, (await people.OrderBy(person => person.Age).FirstAsync(TestContext.Current.CancellationToken)).Age);
+        Assert.Equal(30, (await people.FirstAsync(person => person.Age == 30, TestContext.Current.CancellationToken)).Age);
+        Assert.Equal(30, (await people.OrderByDescending(person => person.Age).FirstOrDefaultAsync(TestContext.Current.CancellationToken))!.Age);
+        Assert.Equal(20, (await people.FirstOrDefaultAsync(person => person.Age == 20, TestContext.Current.CancellationToken))!.Age);
+        Assert.Equal(30, (await people.OrderBy(person => person.Age).ThenBy(person => person.Name).LastAsync(TestContext.Current.CancellationToken)).Age);
+        Assert.Equal(20, (await people.OrderBy(person => person.Name).LastAsync(person => person.Age == 20, TestContext.Current.CancellationToken)).Age);
+        Assert.Equal(20, (await people.SingleAsync(person => person.Name == $"{batch}-1", TestContext.Current.CancellationToken)).Age);
+        Assert.Equal(30, (await people.OrderBy(person => person.Age).LastOrDefaultAsync(TestContext.Current.CancellationToken))!.Age);
+        Assert.Null(await people.OrderBy(person => person.Name).LastOrDefaultAsync(person => person.Age > 100, TestContext.Current.CancellationToken));
+        Assert.Equal(20, (await people.SingleOrDefaultAsync(person => person.Name == $"{batch}-0", TestContext.Current.CancellationToken))!.Age);
+        Assert.Null(await people.SingleOrDefaultAsync(person => person.Age > 100, TestContext.Current.CancellationToken));
+        Assert.Equal(20, await people.Select(person => person.Age).MinAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(20, await people.MinAsync(person => person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30, await people.Select(person => person.Age).MaxAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30, await people.MaxAsync(person => person.Age, TestContext.Current.CancellationToken));
         Assert.Equal(130, await people.SumAsync(person => person.Age, TestContext.Current.CancellationToken));
         Assert.Equal(26, await people.AverageAsync(person => person.Age, TestContext.Current.CancellationToken));
         Assert.Equal(20, await people.MinAsync(person => person.Age, TestContext.Current.CancellationToken));
@@ -875,7 +1281,94 @@ public sealed class QueryTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-QUERY-AGGREGATES-SYNC", "System.Linq.Queryable.Count", "System.Linq.Queryable.Sum", "System.Linq.Queryable.Average", "System.Linq.Queryable.Min", "System.Linq.Queryable.Max")]
+    [BehavioralCoverage("EF10-QUERY-AGGREGATES-ASYNC",
+        "System.Threading.Tasks.Task<System.Decimal> SumAsync(System.Linq.IQueryable<System.Decimal> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Decimal>> SumAsync(System.Linq.IQueryable<System.Nullable<System.Decimal>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Decimal> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Decimal>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Decimal>> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Decimal>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Int32> SumAsync(System.Linq.IQueryable<System.Int32> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Int32>> SumAsync(System.Linq.IQueryable<System.Nullable<System.Int32>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Int32> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Int32>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Int32>> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Int32>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Int64> SumAsync(System.Linq.IQueryable<System.Int64> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Int64>> SumAsync(System.Linq.IQueryable<System.Nullable<System.Int64>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Int64> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Int64>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Int64>> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Int64>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> SumAsync(System.Linq.IQueryable<System.Double> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> SumAsync(System.Linq.IQueryable<System.Nullable<System.Double>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Double>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Double>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Single> SumAsync(System.Linq.IQueryable<System.Single> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Single>> SumAsync(System.Linq.IQueryable<System.Nullable<System.Single>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Single> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Single>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Single>> SumAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Single>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Decimal> AverageAsync(System.Linq.IQueryable<System.Decimal> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Decimal>> AverageAsync(System.Linq.IQueryable<System.Nullable<System.Decimal>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Decimal> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Decimal>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Decimal>> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Decimal>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync(System.Linq.IQueryable<System.Int32> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync(System.Linq.IQueryable<System.Nullable<System.Int32>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Int32>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Int32>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync(System.Linq.IQueryable<System.Int64> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync(System.Linq.IQueryable<System.Nullable<System.Int64>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Int64>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Int64>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync(System.Linq.IQueryable<System.Double> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync(System.Linq.IQueryable<System.Nullable<System.Double>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Double> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Double>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Double>> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Double>>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Single> AverageAsync(System.Linq.IQueryable<System.Single> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Single>> AverageAsync(System.Linq.IQueryable<System.Nullable<System.Single>> source, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Single> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Single>> selector, System.Threading.CancellationToken cancellationToken = null)",
+        "System.Threading.Tasks.Task<System.Nullable<System.Single>> AverageAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Nullable<System.Single>>> selector, System.Threading.CancellationToken cancellationToken = null)")]
+    public async Task NumericAggregates_CoverAllAsyncOverloadFamilies()
+    {
+        var batch = Guid.NewGuid().ToString("N");
+        await SeedAsync(
+        [
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-1", Age = 10 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-2", Age = 20 }
+        ]);
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var people = query.People.Where(person => person.Name.StartsWith(batch));
+        Assert.Equal(30, await people.Select(person => (decimal)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30, await people.Select(person => (decimal?)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30, await people.SumAsync(person => (decimal)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30, await people.SumAsync(person => (decimal?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30d, await people.Select(person => (double)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30d, await people.Select(person => (double?)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30d, await people.SumAsync(person => (double)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30d, await people.SumAsync(person => (double?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30f, await people.Select(person => (float)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30f, await people.Select(person => (float?)person.Age).SumAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(30f, await people.SumAsync(person => (float)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(30f, await people.SumAsync(person => (float?)person.Age, TestContext.Current.CancellationToken));
+
+        Assert.Equal(15m, await people.Select(person => (decimal)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15m, await people.Select(person => (decimal?)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15m, await people.AverageAsync(person => (decimal)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15m, await people.AverageAsync(person => (decimal?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => (double)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => (double?)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.AverageAsync(person => (double)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.AverageAsync(person => (double?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => (int?)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.AverageAsync(person => (int?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => (long)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.Select(person => (long?)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.AverageAsync(person => (long)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15d, await people.AverageAsync(person => (long?)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15f, await people.Select(person => (float)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15f, await people.Select(person => (float?)person.Age).AverageAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(15f, await people.AverageAsync(person => (float)person.Age, TestContext.Current.CancellationToken));
+        Assert.Equal(15f, await people.AverageAsync(person => (float?)person.Age, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-QUERY-AGGREGATES-SYNC", "System.Linq.Queryable.Count", "System.Int32 Count<TSource>(System.Linq.IQueryable<TSource> source)", "System.Int32 Count<TSource>(System.Linq.IQueryable<TSource> source, System.Linq.Expressions.Expression<System.Func<TSource, System.Boolean>> predicate)", "System.Linq.Queryable.Any", "System.Linq.Queryable.First", "System.Linq.Queryable.FirstOrDefault", "System.Linq.Queryable.Last", "System.Linq.Queryable.Single", "System.Linq.Queryable.Sum", "System.Linq.Queryable.Average", "System.Linq.Queryable.Min", "System.Linq.Queryable.Max")]
     public async Task Aggregates_ReturnExpectedValuesSynchronously()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -889,6 +1382,16 @@ public sealed class QueryTests
         await using var query = ProviderTestRuntime.CreateContext();
         var people = query.People.Where(person => person.Name.StartsWith(batch));
         Assert.Equal(5, people.Count());
+        Assert.Equal(3, people.Count(person => person.Age == 30));
+        Assert.True(people.Any());
+        Assert.True(people.Any(person => person.Age == 20));
+        Assert.Equal(20, people.OrderBy(person => person.Age).First().Age);
+        Assert.Equal(30, people.First(person => person.Age == 30).Age);
+        Assert.Equal(30, people.OrderByDescending(person => person.Age).FirstOrDefault()!.Age);
+        Assert.Equal(20, people.FirstOrDefault(person => person.Age == 20)!.Age);
+        Assert.Equal(30, people.OrderBy(person => person.Age).ThenBy(person => person.Name).Last().Age);
+        Assert.Equal(20, people.OrderBy(person => person.Name).Last(person => person.Age == 20).Age);
+        Assert.Equal(20, people.Single(person => person.Name == $"{batch}-1").Age);
         Assert.Equal(130, people.Sum(person => person.Age));
         Assert.Equal(26, people.Average(person => person.Age));
         Assert.Equal(20, people.Min(person => person.Age));
@@ -928,34 +1431,71 @@ public sealed class QueryTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-QUERY-ASYNC-MATERIALIZERS", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToHashSetAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToDictionaryAsync")]
+    [BehavioralCoverage("EF10-QUERY-ASYNC-MATERIALIZERS", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToArrayAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToHashSetAsync", "System.Threading.Tasks.Task<System.Collections.Generic.HashSet<TSource>> ToHashSetAsync<TSource>(System.Linq.IQueryable<TSource> source, System.Collections.Generic.IEqualityComparer<TSource> comparer, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToDictionaryAsync", "System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, TSource>> ToDictionaryAsync<TSource, TKey>(System.Linq.IQueryable<TSource> source, System.Func<TSource, TKey> keySelector, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, TSource>> ToDictionaryAsync<TSource, TKey>(System.Linq.IQueryable<TSource> source, System.Func<TSource, TKey> keySelector, System.Collections.Generic.IEqualityComparer<TKey> comparer, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, TElement>> ToDictionaryAsync<TSource, TKey, TElement>(System.Linq.IQueryable<TSource> source, System.Func<TSource, TKey> keySelector, System.Func<TSource, TElement> elementSelector, System.Threading.CancellationToken cancellationToken = null)", "System.Threading.Tasks.Task<System.Collections.Generic.Dictionary<TKey, TElement>> ToDictionaryAsync<TSource, TKey, TElement>(System.Linq.IQueryable<TSource> source, System.Func<TSource, TKey> keySelector, System.Func<TSource, TElement> elementSelector, System.Collections.Generic.IEqualityComparer<TKey> comparer, System.Threading.CancellationToken cancellationToken = null)")]
     public async Task AsyncMaterializers_ReturnExpectedArraySetAndDictionary()
     {
+        var materializePrefix = $"Materialize {Guid.NewGuid():N}";
         var people = new[]
         {
-            new Person { Id = Guid.NewGuid(), Name = "Materialize Ada", Age = 36 },
-            new Person { Id = Guid.NewGuid(), Name = "Materialize Grace", Age = 85 },
-            new Person { Id = Guid.NewGuid(), Name = "Materialize Katherine", Age = 36 }
+            new Person { Id = Guid.NewGuid(), Name = $"{materializePrefix} Ada", Age = 36 },
+            new Person { Id = Guid.NewGuid(), Name = $"{materializePrefix} Grace", Age = 85 },
+            new Person { Id = Guid.NewGuid(), Name = $"{materializePrefix} Katherine", Age = 36 }
         };
         await SeedAsync(people);
 
         await using var context = ProviderTestRuntime.CreateContext();
-        var query = context.People.Where(person => person.Name.StartsWith("Materialize"));
+        var query = context.People.Where(person => person.Name.StartsWith(materializePrefix));
 
         var array = await query.OrderBy(person => person.Name)
             .Select(person => person.Name)
             .ToArrayAsync(TestContext.Current.CancellationToken);
         var idSet = await query.Select(person => person.Id)
             .ToHashSetAsync(TestContext.Current.CancellationToken);
+        var nameSet = await query.Select(person => person.Name)
+            .ToHashSetAsync(TestContext.Current.CancellationToken);
+        var namesById = await query.ToDictionaryAsync(
+            person => person.Id,
+            TestContext.Current.CancellationToken);
+        var agesById = await query.ToDictionaryAsync(
+            person => person.Id,
+            person => person.Age,
+            TestContext.Current.CancellationToken);
         var byId = await query.ToDictionaryAsync(
             person => person.Id,
             person => person.Name,
             TestContext.Current.CancellationToken);
 
-        Assert.Equal(new[] { "Materialize Ada", "Materialize Grace", "Materialize Katherine" }, array);
+        Assert.Equal(new[] { $"{materializePrefix} Ada", $"{materializePrefix} Grace", $"{materializePrefix} Katherine" }, array);
         Assert.True(idSet.SetEquals(people.Select(person => person.Id)));
+        Assert.True(nameSet.SetEquals(people.Select(person => person.Name)));
+        Assert.Equal(people.Length, namesById.Count);
+        Assert.All(people, person => Assert.Equal(person.Name, namesById[person.Id].Name));
+        Assert.All(people, person => Assert.Equal(person.Age, agesById[person.Id]));
         Assert.Equal(people.Length, byId.Count);
         Assert.All(people, person => Assert.Equal(person.Name, byId[person.Id]));
+
+        var batch = Guid.NewGuid().ToString("N");
+        await SeedAsync(new[]
+        {
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-Key", Age = 40 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-key", Age = 41 }
+        });
+        var caseVariantQuery = context.People.Where(person => person.Name.StartsWith(batch)).Select(person => person.Name);
+        var caseInsensitiveSet = await caseVariantQuery.ToHashSetAsync(StringComparer.OrdinalIgnoreCase, TestContext.Current.CancellationToken);
+        Assert.Single(caseInsensitiveSet);
+        Assert.Contains($"{batch}-KEY", caseInsensitiveSet);
+
+        await SeedAsync(new[]
+        {
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-primary", Age = 42 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-secondary", Age = 43 }
+        });
+        var keyedNames = await context.People.Where(person => person.Name.StartsWith(batch))
+            .Where(person => person.Age >= 42)
+            .Select(person => new { Key = person.Name.Substring(batch.Length + 1), person.Name })
+            .ToDictionaryAsync(item => item.Key, item => item.Name, StringComparer.OrdinalIgnoreCase, TestContext.Current.CancellationToken);
+        Assert.Equal(2, keyedNames.Count);
+        Assert.Equal($"{batch}-primary", keyedNames["PRIMARY"]);
     }
 
     [Fact]
@@ -1278,7 +1818,7 @@ public sealed class QueryTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-QUERY-LIKE-ASYNC", "Microsoft.EntityFrameworkCore.DbFunctionsExtensions.Like", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync")]
+    [BehavioralCoverage("EF10-QUERY-LIKE-ASYNC", "Microsoft.EntityFrameworkCore.DbFunctionsExtensions.Like", "System.Boolean Like(Microsoft.EntityFrameworkCore.DbFunctions _, System.String matchExpression, System.String pattern)", "System.Boolean Like(Microsoft.EntityFrameworkCore.DbFunctions _, System.String matchExpression, System.String pattern, System.String escapeCharacter)", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync")]
     public async Task Like_EscapesPatternWildcardsWhenRequestedAsynchronously()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -1294,12 +1834,17 @@ public sealed class QueryTests
             .Where(person => EF.Functions.Like(person.Name, $"{batch}!_%", "!"))
             .Select(person => person.Name)
             .ToListAsync(TestContext.Current.CancellationToken);
+        var wildcardNames = await query.People
+            .Where(person => EF.Functions.Like(person.Name, $"{batch}_literal"))
+            .Select(person => person.Name)
+            .ToListAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { matchingName }, names);
+        Assert.Equal(new[] { matchingName, $"{batch}Xliteral" }, wildcardNames.Order().ToArray());
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-QUERY-LIKE-SYNC", "Microsoft.EntityFrameworkCore.DbFunctionsExtensions.Like", "System.Linq.Queryable.ToList")]
+    [BehavioralCoverage("EF10-QUERY-LIKE-SYNC", "Microsoft.EntityFrameworkCore.DbFunctionsExtensions.Like", "System.Boolean Like(Microsoft.EntityFrameworkCore.DbFunctions _, System.String matchExpression, System.String pattern)", "System.Boolean Like(Microsoft.EntityFrameworkCore.DbFunctions _, System.String matchExpression, System.String pattern, System.String escapeCharacter)", "System.Linq.Queryable.ToList")]
     public async Task Like_EscapesPatternWildcardsWhenRequestedSynchronously()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -1315,8 +1860,13 @@ public sealed class QueryTests
             .Where(person => EF.Functions.Like(person.Name, $"{batch}!_%", "!"))
             .Select(person => person.Name)
             .ToList();
+        var wildcardNames = query.People
+            .Where(person => EF.Functions.Like(person.Name, $"{batch}_literal"))
+            .Select(person => person.Name)
+            .ToList();
 
         Assert.Equal(new[] { matchingName }, names);
+        Assert.Equal(new[] { matchingName, $"{batch}Xliteral" }, wildcardNames.Order().ToArray());
     }
 
     private static async Task SeedAsync(IEnumerable<Person> people)
@@ -1341,6 +1891,14 @@ public sealed class QueryTests
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
+    private static async Task SeedNullableRecordsAsync(params NullableScalarRecord[] records)
+    {
+        await using var context = ProviderTestRuntime.CreateContext();
+        await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+        context.NullableScalarRecords.AddRange(records);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
     private static async Task SeedTemporalProbeAsync(Guid id)
     {
         await using var context = ProviderTestRuntime.CreateContext();
@@ -1351,6 +1909,45 @@ public sealed class QueryTests
             DateTimeValue = new DateTime(2025, 4, 3, 2, 1, 0, DateTimeKind.Unspecified).AddTicks(1_234_567)
         });
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task SeedTemporalArithmeticProbeAsync(Guid id)
+    {
+        await using var context = ProviderTestRuntime.CreateContext();
+        await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+        context.NullableScalarRecords.Add(new NullableScalarRecord
+        {
+            Id = id,
+            DateTimeValue = new DateTime(2025, 4, 3, 2, 1, 0, 123, DateTimeKind.Unspecified)
+        });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task SeedTemporalParameterProbeAsync(Guid id, DateTimeOffset offset, TimeSpan duration)
+    {
+        await using var context = ProviderTestRuntime.CreateContext();
+        await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+        context.NullableScalarRecords.Add(new NullableScalarRecord
+        {
+            Id = id,
+            OffsetDateTimeValue = offset,
+            Duration = duration
+        });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<(Guid Matching, Guid Other, byte[] Expected)> SeedByteArrayPredicateProbeAsync()
+    {
+        var matching = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        byte[] expected = [0x00, 0x7F, 0xFF];
+        await using var context = ProviderTestRuntime.CreateContext();
+        await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+        context.NullableScalarRecords.AddRange(
+            new NullableScalarRecord { Id = matching, Payload = expected },
+            new NullableScalarRecord { Id = other, Payload = [0x00, 0x7F, 0xFE] });
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (matching, other, expected);
     }
 
     private sealed record PersonResult(string Name, int Age);
@@ -1364,6 +1961,8 @@ public sealed class QueryTests
 }
 
 internal sealed record DateOnlyQueryResult(DateTime DateTimeValue, int DaysFromBaseline, DateOnly NextDay, int Month);
+internal sealed record DecimalMathResult(decimal Absolute, decimal Ceiling, decimal Floor);
+internal sealed record BitwiseQueryResult(int Age, int And, int Or, int ExclusiveOr);
 
 internal sealed record DatePartResult(int Microsecond, int Nanosecond);
 

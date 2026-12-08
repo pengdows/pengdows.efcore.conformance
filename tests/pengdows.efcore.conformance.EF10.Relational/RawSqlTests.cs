@@ -220,7 +220,7 @@ public sealed class RawSqlTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync")]
+    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-ASYNC", "System.Threading.Tasks.Task<System.Int32> ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String sql, System.Collections.Generic.IEnumerable<System.Object> parameters, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync")]
     public async Task ExecuteSqlRawAsync_ParametersUpdatePersistedValues()
     {
         var id = Guid.NewGuid();
@@ -242,7 +242,7 @@ public sealed class RawSqlTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-SYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw")]
+    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-SYNC", "System.Int32 ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String sql, System.Collections.Generic.IEnumerable<System.Object> parameters)", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw")]
     public async Task ExecuteSqlRaw_ParametersUpdatePersistedValuesSynchronously()
     {
         var id = Guid.NewGuid();
@@ -257,6 +257,49 @@ public sealed class RawSqlTests
 
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal("After sync raw command", await verify.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => person.Name)
+            .SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-ASYNC-TOKEN", "System.Threading.Tasks.Task<System.Int32> ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String sql, System.Threading.CancellationToken cancellationToken = null)")]
+    public async Task ExecuteSqlRawAsync_WithCancellationTokenUpdatesPersistedValues()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync(id, "Before token raw command");
+
+        await using (var context = ProviderTestRuntime.CreateContext())
+        {
+            Assert.Equal(0, await context.Database.ExecuteSqlRawAsync(
+                "UPDATE ef10conformancepeople SET age = age WHERE 1 = 0",
+                TestContext.Current.CancellationToken));
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        var age = await verify.People.AsNoTracking()
+            .Where(person => person.Id == id)
+            .Select(person => person.Age)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(29, age);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-RAW-SQL-EXECUTE-RAW-ASYNC-ARRAY", "System.Threading.Tasks.Task<System.Int32> ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String sql, System.Object[] parameters)")]
+    public async Task ExecuteSqlRawAsync_WithObjectArrayParametersUpdatesPersistedValues()
+    {
+        var id = Guid.NewGuid();
+        await SeedAsync(id, "Before array raw command");
+
+        await using (var context = ProviderTestRuntime.CreateContext())
+        {
+            Assert.Equal(1, await context.Database.ExecuteSqlRawAsync(
+                "UPDATE ef10conformancepeople SET name = {0} WHERE id = {1}",
+                new object[] { "After array raw command", id }));
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        Assert.Equal("After array raw command", await verify.People.AsNoTracking()
             .Where(person => person.Id == id)
             .Select(person => person.Name)
             .SingleAsync(TestContext.Current.CancellationToken));

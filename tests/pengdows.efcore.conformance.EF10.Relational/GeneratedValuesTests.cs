@@ -62,7 +62,7 @@ public sealed class GeneratedValuesTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-GENERATED-DEFAULT-VALUES-ASYNC", "Microsoft.EntityFrameworkCore.RelationalPropertyBuilderExtensions.HasDefaultValue", "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder`1.HasSentinel", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    [BehavioralCoverage("EF10-GENERATED-DEFAULT-VALUES-ASYNC", "Microsoft.EntityFrameworkCore.RelationalPropertyBuilderExtensions.HasDefaultValue", "Microsoft.EntityFrameworkCore.RelationalPropertyBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder HasDefaultValue(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder propertyBuilder, System.Object value)", "Microsoft.EntityFrameworkCore.RelationalPropertyBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder HasDefaultValue(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder propertyBuilder)", "Microsoft.EntityFrameworkCore.RelationalPropertyBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> HasDefaultValue<TProperty>(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> propertyBuilder)", "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder`1.HasSentinel", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DatabaseDefaultValues_AreReturnedAfterAsynchronousInsert()
     {
         var expected = new DefaultValueRecord { Id = Guid.NewGuid() };

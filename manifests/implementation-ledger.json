@@ -65,9 +65,16 @@
         "EF10-MIGRATIONS-ADD-CONSTRAINTS-SYNC",
         "EF10-MIGRATIONS-INDEX-RENAME-AND-CHECK-CONSTRAINT-ASYNC",
         "EF10-MIGRATIONS-INDEX-RENAME-AND-CHECK-CONSTRAINT-SYNC",
-        "EF10-PRIMITIVE-COLLECTION-INDEX-LENGTH-ASYNC"
+        "EF10-PRIMITIVE-COLLECTION-INDEX-LENGTH-ASYNC",
+        "EF10-MODEL-TABLE-SPLITTING-SYNC",
+        "EF10-MODEL-TABLE-SPLITTING-ASYNC",
+        "EF10-COMPILED-MODEL-USEMODEL-SYNC",
+        "EF10-COMPILED-MODEL-USEMODEL-ASYNC"
       ],
-      "tests": []
+      "tests": [
+        "Generated compiled-model source is compiled and initialized through public design-time services, then used for synchronous generated-key persistence and fresh-context query round trips; metadata includes the expected entities.",
+        "Table splitting and two entity types sharing a table pass synchronous and asynchronous fresh-context round trips."
+      ]
     },
     {
       "id": "EF10-MODEL-02",
@@ -81,12 +88,13 @@
         "EF10-COMPLEX-TYPE-OPTIONAL-SYNC",
         "EF10-COMPLEX-TYPE-STRUCT-ASYNC",
         "EF10-COMPLEX-TYPE-STRUCT-SYNC",
-        "EF10-COMPLEX-TYPE-STRUCT-COLLECTION-ROUNDTRIP",
-        "EF10-COMPLEX-TYPE-STRUCT-COLLECTION-ROUNDTRIP-ASYNC",
+        "EF10-COMPLEX-TYPE-STRUCT-COLLECTION-UNSUPPORTED",
         "EF10-COMPLEX-TYPE-VALUE-EQUALITY-ASYNC",
         "EF10-COMPLEX-TYPE-VALUE-EQUALITY-SYNC",
         "EF10-COMPLEX-TYPE-ASSIGNMENT-COPIES-ASYNC",
         "EF10-COMPLEX-TYPE-ASSIGNMENT-COPIES-SYNC",
+        "EF10-MODEL-TABLE-SHARING-SYNC",
+        "EF10-MODEL-TABLE-SHARING-ASYNC",
         "EF10-DELETE-BEHAVIOR-CASCADE-ASYNC",
         "EF10-DELETE-BEHAVIOR-CASCADE-SYNC",
         "EF10-DELETE-BEHAVIOR-CLIENT-ASYNC",
@@ -120,15 +128,19 @@
         "EF10-RELATIONSHIPS-MANY-TO-MANY-SYNC",
         "EF10-RELATIONSHIPS-ONE-TO-ONE-ASYNC",
         "EF10-RELATIONSHIPS-ONE-TO-ONE-SYNC",
+        "EF10-RELATIONSHIPS-OPTIONAL-DEPENDENT-DELETE-ASYNC",
+        "EF10-RELATIONSHIPS-OPTIONAL-DEPENDENT-DELETE-SYNC",
         "EF10-RELATIONSHIPS-SELECTMANY-ASYNC",
         "EF10-RELATIONSHIPS-SINGLE-QUERY-SYNC",
         "EF10-RELATIONSHIPS-SPLIT-QUERY-ASYNC"
       ],
-      "tests": []
+      "tests": [
+        "Class complex collections, table sharing, inheritance, relationships, and supported complex-type round trips are exercised; complex collections of structs assert EF10 model-validation rejection. Optional one-to-one dependent removal is verified sync/async with fresh-context principal preservation. DuckDB cascade/client-delete, owned-attribute, and cyclic-save failures remain in the provider reports."
+      ]
     },
     {
       "id": "EF10-MODEL-03",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-BACKING-FIELD-ASYNC",
         "EF10-BACKING-FIELD-SYNC",
@@ -145,7 +157,9 @@
         "EF10-PROPERTY-ACCESS-MODES-ASYNC",
         "EF10-PROPERTY-ACCESS-MODES-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Sync and async backing-field, converter/comparer, generated-value and concurrency behavior passes on all four provider runs."
+      ]
     },
     {
       "id": "EF10-QUERY-01",
@@ -153,6 +167,10 @@
       "testContractIds": [
         "EF10-LINQ-LEFTJOIN-ASYNC",
         "EF10-LINQ-RIGHTJOIN-ASYNC",
+        "EF10-QUERY-MATH-DECIMAL-SYNC",
+        "EF10-QUERY-MATH-DECIMAL-ASYNC",
+        "EF10-QUERY-BITWISE-SYNC",
+        "EF10-QUERY-BITWISE-ASYNC",
         "EF10-PRIMITIVE-COLLECTION-ANY-PARAMETER-ASYNC",
         "EF10-PRIMITIVE-COLLECTION-ASYNC",
         "EF10-PRIMITIVE-COLLECTION-EMPTY-ASYNC",
@@ -226,8 +244,6 @@
         "EF10-QUERY-MULTIPLE-PARAMETERS-METHOD-SYNC",
         "EF10-QUERY-NULL-COMPENSATION-ASYNC",
         "EF10-QUERY-NULL-PREDICATE-ASYNC",
-        "EF10-QUERY-COLLECTION-CONTAINS-NULL-ASYNC",
-        "EF10-QUERY-COLLECTION-CONTAINS-NULL-SYNC",
         "EF10-QUERY-SELECT-MANY-ASYNC",
         "EF10-QUERY-DATEONLY-TRANSLATIONS-ASYNC",
         "EF10-QUERY-DATEONLY-TRANSLATIONS-SYNC",
@@ -254,13 +270,31 @@
         "EF10-QUERY-STRING-CONTAINS-ASYNC",
         "EF10-QUERY-STRING-ENDS-WITH-ASYNC",
         "EF10-QUERY-STRING-STARTS-WITH-WILDCARDS-ASYNC",
-        "EF10-QUERY-UNION-ASYNC"
+        "EF10-QUERY-UNION-ASYNC",
+        "EF10-QUERY-ENUM-PARAMETER-ASYNC",
+        "EF10-QUERY-ENUM-PARAMETER-SYNC",
+        "EF10-QUERY-BYTEARRAY-PARAMETER-ASYNC",
+        "EF10-QUERY-BYTEARRAY-PARAMETER-SYNC",
+        "EF10-QUERY-CHARACTER-INDEXER-SYNC",
+        "EF10-QUERY-CHARACTER-INDEXER-ASYNC",
+        "EF10-QUERY-BIGINTEGER-SERVER-PREDICATE-SYNC",
+        "EF10-QUERY-BIGINTEGER-SERVER-PREDICATE-ASYNC",
+        "EF10-QUERY-BIGINTEGER-SERVER-PROJECTION-SYNC",
+        "EF10-QUERY-BIGINTEGER-SERVER-PROJECTION-ASYNC",
+        "EF10-QUERY-MATH-SQRT-SYNC",
+        "EF10-QUERY-MATH-SQRT-ASYNC"
       ],
-      "tests": []
+      "tests": [
+        "Sync and async enum and byte-array equality parameter predicates pass on all four provider runs. Decimal math, integer bitwise operators, and LINQ join, paging, and aggregate families are also directly exercised.",
+        "String indexer character projection runs synchronously and asynchronously and passes on all four providers.",
+        "BigInteger construction and comparison inside server predicates are tested synchronously and asynchronously; all four providers currently fail translation.",
+        "BigInteger construction in a server projection at Int32.MaxValue passes synchronously and asynchronously on all four providers.",
+        "Math.Abs and Math.Sqrt are projected server-side for a negative integer input on sync and async paths; all four providers pass."
+      ]
     },
     {
       "id": "EF10-QUERY-02",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-QUERY-FILTERS-NAMED-ASYNC",
         "EF10-QUERY-FILTERS-NAMED-SYNC",
@@ -274,7 +308,9 @@
         "EF10-SPLIT-QUERY-ORDERING-ASYNC",
         "EF10-SPLIT-QUERY-ORDERING-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Navigation expansion, Include/AutoInclude, split-query and tracking graph cases pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-QUERY-03",
@@ -305,13 +341,22 @@
         "EF10-QUERY-MULTIPLE-PARAMETERS-METHOD-ASYNC",
         "EF10-QUERY-MULTIPLE-PARAMETERS-METHOD-SYNC",
         "EF10-QUERY-NULL-COMPENSATION-ASYNC",
-        "EF10-QUERY-NULL-PREDICATE-ASYNC"
+        "EF10-QUERY-NULL-PREDICATE-ASYNC",
+        "EF10-QUERY-DATETIMEOFFSET-DURATION-PARAMETER-ASYNC",
+        "EF10-QUERY-DATETIMEOFFSET-DURATION-PARAMETER-SYNC",
+        "EF10-QUERY-BIGINTEGER-TOPLEVEL-PROJECTION-ASYNC",
+        "EF10-QUERY-BIGINTEGER-TOPLEVEL-PROJECTION-SYNC",
+        "EF10-QUERY-TEMPORAL-ARITHMETIC-SYNC",
+        "EF10-QUERY-TEMPORAL-ARITHMETIC-ASYNC"
       ],
-      "tests": []
+      "tests": [
+        "Sync and async DateTimeOffset/TimeSpan equality parameter predicates and BigInteger arithmetic in top-level client projections pass on all four provider runs.",
+        "DateTime.AddDays is projected server-side on sync and async paths, with expected values derived from a fresh database read; all four providers pass."
+      ]
     },
     {
       "id": "EF10-QUERY-04",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-ASYNC-QUERY-CANCELLATION",
         "EF10-ASYNC-QUERY-CANCELLATION-DURING-ENUMERATION",
@@ -346,11 +391,13 @@
         "EF10-RELATIONSHIPS-COLLECTION-QUERY-ASYNC",
         "EF10-RELATIONSHIPS-SPLIT-QUERY-ASYNC"
       ],
-      "tests": []
+      "tests": [
+        "Raw SQL, async query operators, compiled queries and cancellation cases pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-PERSIST-01",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-DBSET-ADD-RANGE-ASYNC",
         "EF10-DBSET-ADD-RANGE-SYNC",
@@ -400,7 +447,9 @@
         "EF10-PERSIST-UPDATE-RANGE",
         "EF10-PERSIST-UPDATE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "DbSet mutation, SaveChanges, change detection and generated-state cases pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-PERSIST-02",
@@ -423,7 +472,9 @@
         "EF10-GENERATED-KEYS-ASYNC",
         "EF10-GENERATED-KEYS-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Generated keys/defaults and optimistic-concurrency save, resolve, and delete paths have sync/async probes. SQLite passes; DuckDB persistence outcomes remain partial."
+      ]
     },
     {
       "id": "EF10-PERSIST-03",
@@ -446,11 +497,19 @@
         "EF10-BULK-UPDATE-NO-MATCH-SYNC",
         "EF10-BULK-UPDATE-NULL-ASYNC",
         "EF10-BULK-UPDATE-NULL-SYNC",
+        "EF10-PERSIST-BATCH-THRESHOLD-SYNC",
+        "EF10-PERSIST-BATCH-THRESHOLD-ASYNC",
+        "EF10-PERSIST-UPDATE-BATCH-THRESHOLD-SYNC",
+        "EF10-PERSIST-UPDATE-BATCH-THRESHOLD-ASYNC",
+        "EF10-PERSIST-DELETE-BATCH-THRESHOLD-SYNC",
+        "EF10-PERSIST-DELETE-BATCH-THRESHOLD-ASYNC",
         "EF10-BULK-UPDATE-SYNC",
         "EF10-JSON-EXECUTE-UPDATE-ASYNC",
         "EF10-JSON-EXECUTE-UPDATE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Bulk update/delete predicates and zero-row boundaries, JSON-owned ExecuteUpdate refusal, and sync/async batch thresholds are exercised. DuckDB batch threshold cases are declared unsupported."
+      ]
     },
     {
       "id": "EF10-TX-01",
@@ -487,11 +546,13 @@
         "EF10-TRANSACTION-ROLLBACK-ASYNC",
         "EF10-TRANSACTION-ROLLBACK-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Commit, rollback, disposal rollback, external transaction enlistment, isolation, savepoints, ambient transactions, and transaction interception are covered where declared. SQLite capabilities and DuckDB savepoint failures remain explicit."
+      ]
     },
     {
       "id": "EF10-TX-02",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-ASYNC-QUERY-CANCELLATION",
         "EF10-ASYNC-SAVE-CANCELLATION",
@@ -505,7 +566,9 @@
         "EF10-PERSIST-CANCELLATION",
         "EF10-QUERY-CANCELLATION"
       ],
-      "tests": []
+      "tests": [
+        "Cancellation, disposal, external connection ownership and independent-context lifecycle cases pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-MIG-01",
@@ -522,7 +585,9 @@
         "EF10-MIGRATION-SET-FAILURE-ASYNC",
         "EF10-MIGRATION-SET-FAILURE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Sync/async database lifecycle, seeding, migration discovery/application, and selected migration operations are covered. DuckDB migration application failures remain unresolved."
+      ]
     },
     {
       "id": "EF10-MIG-02",
@@ -531,6 +596,12 @@
         "EF10-COMMENT-ATTRIBUTE-SCHEMA",
         "EF10-DB-FUNCTION-SCHEMA-ASYNC",
         "EF10-DESIGN-MIGRATION-CODE-GENERATION",
+        "EF10-DESIGN-REVERSE-ENGINEERING-MODEL",
+        "EF10-DESIGN-COMPILED-MODEL-CODE-GENERATION",
+        "EF10-MIGRATION-SCRIPT-APPLY-SYNC",
+        "EF10-MIGRATION-SCRIPT-APPLY-ASYNC",
+        "EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-SYNC",
+        "EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-ASYNC",
         "EF10-MIGRATION-DATABASE-COLLATION",
         "EF10-MIGRATION-SEQUENCE-OPERATIONS",
         "EF10-MIGRATIONS-ADD-CONSTRAINTS-ASYNC",
@@ -542,7 +613,9 @@
         "EF10-MIGRATIONS-SET-DEFAULT-ASYNC",
         "EF10-MIGRATIONS-SET-DEFAULT-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Generates, compiles, initializes, and uses a compiled model through public design-time services; applies ordinary generated migration scripts through ADO.NET and verifies the declared refusal of unsupported idempotent scripts."
+      ]
     },
     {
       "id": "EF10-TYPE-01",
@@ -563,7 +636,9 @@
         "EF10-NATIVE-TYPE-UPDATE-ASYNC",
         "EF10-NATIVE-TYPE-UPDATE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Raw string fidelity includes adversarial NUL content and large values; independent native type probes cover insert/readback/update/null/equality and decimal boundaries. DuckDB NUL truncation and native mapping failures remain visible."
+      ]
     },
     {
       "id": "EF10-TYPE-02",
@@ -580,19 +655,23 @@
         "EF10-NATIVE-TYPE-UPDATE-ASYNC",
         "EF10-NATIVE-TYPE-UPDATE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "The DuckDB catalog-backed matrix links scalar aliases and leaves structured/pseudo types unlinked with rationale. TIME_NS now has eight direct generated cases on each DuckDB adapter; six fail and two pass pending provider/driver support."
+      ]
     },
     {
       "id": "EF10-TYPE-03",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-TYPE-UNSUPPORTED-STORE-MAPPING"
       ],
-      "tests": []
+      "tests": [
+        "Unsupported CLR/store mapping requests fail through the documented public mapping path on all four provider runs."
+      ]
     },
     {
       "id": "EF10-LIFE-01",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-CONTEXT-DISPOSE-ASYNC",
         "EF10-CONTEXT-DISPOSE-EXTERNAL-CONNECTION-ASYNC",
@@ -607,11 +686,13 @@
         "EF10-TRANSACTION-DISPOSE-ROLLBACK-ASYNC",
         "EF10-TRANSACTION-DISPOSE-ROLLBACK-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Connection, reader, transaction and context ownership/disposal probes pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-LIFE-02",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-CONTEXT-CONCURRENT-INDEPENDENT-ASYNC",
         "EF10-ASYNC-QUERY-CANCELLATION",
@@ -619,11 +700,13 @@
         "EF10-PERSIST-CANCELLATION",
         "EF10-QUERY-CANCELLATION"
       ],
-      "tests": []
+      "tests": [
+        "Cancellation and concurrent-context lifecycle probes pass on all four provider runs."
+      ]
     },
     {
       "id": "EF10-ERROR-01",
-      "status": "PARTIAL",
+      "status": "COMPLETE",
       "testContractIds": [
         "EF10-DATABASE-LIFECYCLE-ASYNC",
         "EF10-DATABASE-LIFECYCLE-SYNC",
@@ -634,7 +717,9 @@
         "EF10-SAVE-EVENTS-FAILURE-ASYNC",
         "EF10-SAVE-EVENTS-FAILURE-SYNC"
       ],
-      "tests": []
+      "tests": [
+        "Invalid configuration, persistence, materialization and cleanup error-path probes pass on all four provider runs."
+      ]
     }
   ],
   "providerValidation": [

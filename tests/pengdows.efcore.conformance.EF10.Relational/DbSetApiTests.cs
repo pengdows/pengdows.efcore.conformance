@@ -146,7 +146,7 @@ public sealed class DbSetApiTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DBSET-ATTACH-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.AttachRange", "System.Void AttachRange(TEntity[] entities)", "System.Void AttachRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.Entry", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
+    [BehavioralCoverage("EF10-DBSET-ATTACH-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.AttachRange", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void AttachRange(TEntity[] entities)", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void AttachRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.Entry", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
     public async Task AttachRange_TracksDetachedEntitiesAndPersistsChanges()
     {
         var existing = new[]
@@ -182,7 +182,7 @@ public sealed class DbSetApiTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-SYNC", "Microsoft.EntityFrameworkCore.DbSet`1.AddRange", "System.Void AddRange(TEntity[] entities)", "System.Void AddRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Count")]
+    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-SYNC", "Microsoft.EntityFrameworkCore.DbSet`1.AddRange", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void AddRange(TEntity[] entities)", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void AddRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Count")]
     public async Task AddRange_PersistsEveryEntitySynchronously()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -205,7 +205,52 @@ public sealed class DbSetApiTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-ASYNC", "Microsoft.EntityFrameworkCore.DbSet`1.AddRangeAsync", "System.Threading.Tasks.Task AddRangeAsync(TEntity[] entities)", "System.Threading.Tasks.Task AddRangeAsync(System.Collections.Generic.IEnumerable<TEntity> entities, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync")]
+    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-NONGENERIC-SYNC", "System.Void AddRange(System.Object[] entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
+    public async Task AddRange_NonGenericArrayOverloadTracksAndPersistsEveryEntity()
+    {
+        var batch = Guid.NewGuid().ToString("N");
+        object[] people =
+        [
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-one", Age = 65 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-two", Age = 66 }
+        ];
+
+        await using (var context = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+            context.AddRange(people);
+            Assert.All(people, person => Assert.Equal(EntityState.Added, context.Entry(person).State));
+            Assert.Equal(2, context.SaveChanges());
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        Assert.Equal(2, verify.People.Count(person => person.Name.StartsWith(batch)));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-NONGENERIC-ENUMERABLE-SYNC", "System.Void AddRange(System.Collections.Generic.IEnumerable<System.Object> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
+    public async Task AddRange_NonGenericEnumerableOverloadTracksAndPersistsEveryEntity()
+    {
+        var batch = Guid.NewGuid().ToString("N");
+        IEnumerable<object> people = new object[]
+        {
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-one", Age = 67 },
+            new Person { Id = Guid.NewGuid(), Name = $"{batch}-two", Age = 68 }
+        };
+
+        await using (var context = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+            context.AddRange(people);
+            Assert.Equal(2, context.SaveChanges());
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        Assert.Equal(2, verify.People.Count(person => person.Name.StartsWith(batch)));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-DBSET-ADD-RANGE-ASYNC", "Microsoft.EntityFrameworkCore.DbSet`1.AddRangeAsync", "Microsoft.EntityFrameworkCore.DbSet`1 System.Threading.Tasks.Task AddRangeAsync(TEntity[] entities)", "Microsoft.EntityFrameworkCore.DbSet`1 System.Threading.Tasks.Task AddRangeAsync(System.Collections.Generic.IEnumerable<TEntity> entities, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync")]
     public async Task AddRangeAsync_PersistsEveryEntity()
     {
         var batch = Guid.NewGuid().ToString("N");
@@ -231,7 +276,7 @@ public sealed class DbSetApiTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DBSET-UPDATE-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.UpdateRange", "System.Void UpdateRange(TEntity[] entities)", "System.Void UpdateRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.ToArray")]
+    [BehavioralCoverage("EF10-DBSET-UPDATE-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.UpdateRange", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void UpdateRange(TEntity[] entities)", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void UpdateRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.ToArray")]
     public async Task UpdateRange_PersistsModifiedValuesForEveryEntity()
     {
         var existing = new[]
@@ -272,7 +317,7 @@ public sealed class DbSetApiTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-DBSET-REMOVE-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.RemoveRange", "System.Void RemoveRange(TEntity[] entities)", "System.Void RemoveRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Count")]
+    [BehavioralCoverage("EF10-DBSET-REMOVE-RANGE", "Microsoft.EntityFrameworkCore.DbSet`1.RemoveRange", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void RemoveRange(TEntity[] entities)", "Microsoft.EntityFrameworkCore.DbSet`1 System.Void RemoveRange(System.Collections.Generic.IEnumerable<TEntity> entities)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Count")]
     public async Task RemoveRange_DeletesEveryEntity()
     {
         var existing = new[]

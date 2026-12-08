@@ -1,19 +1,20 @@
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using pengdows.efcore.adonet.sqlite;
 using pengdows.efcore.conformance;
 
 namespace pengdows.efcore.conformance.Adapter.PengdowsSqlite;
 
 /// <summary>Sample adapter for exercising the suite against the pengdows ADO.NET SQLite provider.</summary>
-public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, ISupplementalTypeDiscovery, IParameterizedCollectionModeAdapter, ICollationTestAdapter, IIndexMetadataAdapter
+public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, IExternalConnectionAdapter, ISupplementalTypeDiscovery, IParameterizedCollectionModeAdapter, ICollationTestAdapter, IIndexMetadataAdapter, IBatchSizeTestAdapter, IReverseEngineeringServicesAdapter
 {
     private static readonly ProviderCapabilities SupportedCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
             "relational", "foreign-key-cascade",
-            "transactions", "isolation-serializable",
+            "transactions", "isolation-serializable", "datetimeoffset-offset-roundtrip",
             "savepoints",
             "migrations",
             "filtered-indexes",
@@ -26,8 +27,7 @@ public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, ISupplementa
             "parameterized-collection-modes",
             "case-insensitive-collation",
             "migration-set-default",
-            "index-sort-metadata",
-            "least-greatest-functions"
+            "index-sort-metadata"
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
@@ -41,7 +41,9 @@ public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, ISupplementa
             "schemas",
             "database-collation-migration",
             "schema-qualified-functions",
-            "native-type-fidelity"
+            "native-type-fidelity",
+            "least-greatest-functions",
+            "idempotent-migration-scripts"
         });
 
     public string Name => "pengdows.efcore.adonet SQLite";
@@ -54,6 +56,12 @@ public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, ISupplementa
 
     public void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options.UseAdoNetSqlite(connectionString);
+
+    public void ConfigureBatchSize(DbContextOptionsBuilder options, string connectionString, int maximumBatchSize) =>
+        options.UseAdoNetSqlite(connectionString, adoNet => adoNet.MaxBatchSize(maximumBatchSize));
+
+    public void ConfigureReverseEngineeringServices(IServiceCollection services) =>
+        new SqliteDesignTimeServices().ConfigureDesignTimeServices(services);
 
     public void ConfigureParameterizedCollectionMode(
         DbContextOptionsBuilder options,
@@ -68,6 +76,9 @@ public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, ISupplementa
         context.Database.EnsureDeletedAsync(cancellationToken);
 
     public DbConnection CreateConnection(string connectionString) => new SqliteConnection(connectionString);
+
+    public void Configure(DbContextOptionsBuilder options, DbConnection connection) =>
+        options.UseAdoNetSqlite(connection);
 
     public IReadOnlyList<IndexColumnMetadata> GetIndexColumns(DbConnection openConnection, string tableName, string indexName)
     {

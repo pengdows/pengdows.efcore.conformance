@@ -1,0 +1,128 @@
+[
+ {
+  "provider": "pengdows ADO.NET",
+  "engine": "MySQL 8.4",
+  "total": 52,
+  "passed": 52,
+  "failed": 0,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "pengdows ADO.NET",
+  "engine": "MySQL 5.7",
+  "total": 52,
+  "passed": 51,
+  "failed": 1,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Pomelo (upstream)",
+  "engine": "MySQL 8.4",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Pomelo (upstream)",
+  "engine": "MySQL 5.7",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Pomelo-kit",
+  "engine": "MySQL 8.4",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Pomelo-kit",
+  "engine": "MySQL 5.7",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Oracle",
+  "engine": "MySQL 8.4",
+  "total": 52,
+  "passed": 41,
+  "failed": 11,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Oracle",
+  "engine": "MySQL 5.7",
+  "total": 52,
+  "passed": 1,
+  "failed": 51,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "pengdows ADO.NET",
+  "engine": "SQLite",
+  "total": 52,
+  "passed": 46,
+  "failed": 6,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Microsoft EF SQLite",
+  "engine": "SQLite",
+  "total": 52,
+  "passed": 47,
+  "failed": 5,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "pengdows ADO.NET",
+  "engine": "DuckDB",
+  "total": 52,
+  "passed": 47,
+  "failed": 5,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "DuckDB.EFCore",
+  "engine": "DuckDB",
+  "total": 52,
+  "passed": 46,
+  "failed": 6,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "pengdows ADO.NET",
+  "engine": "SQL Server 2022",
+  "total": 52,
+  "passed": 47,
+  "failed": 5,
+  "errors": 0,
+  "unsupported": 0
+ },
+ {
+  "provider": "Microsoft EF SQL Server",
+  "engine": "SQL Server 2022",
+  "total": 52,
+  "passed": 1,
+  "failed": 51,
+  "errors": 0,
+  "unsupported": 0
+ }
+]

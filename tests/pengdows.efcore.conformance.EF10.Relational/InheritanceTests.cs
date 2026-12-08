@@ -8,7 +8,7 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class InheritanceTests
 {
     [Fact]
-    [BehavioralCoverage("EF10-INHERITANCE-TPH-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder.HasDiscriminator", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
+    [BehavioralCoverage("EF10-INHERITANCE-TPH-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.DiscriminatorBuilder HasDiscriminator(System.String name, System.Type type)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
     public async Task Tph_PersistsAndMaterializesDerivedTypesAsynchronously()
     {
         var articleId = Guid.NewGuid();
@@ -36,7 +36,7 @@ public sealed class InheritanceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-INHERITANCE-TPH-SYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder.HasDiscriminator", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.ToList", "System.Linq.Queryable.OfType")]
+    [BehavioralCoverage("EF10-INHERITANCE-TPH-SYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.DiscriminatorBuilder HasDiscriminator()", "Microsoft.EntityFrameworkCore.Metadata.Builders.DiscriminatorBuilder<TDiscriminator> HasDiscriminator<TDiscriminator>(System.String name)", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.ToList", "System.Linq.Queryable.OfType")]
     public async Task Tph_PersistsAndMaterializesDerivedTypesSynchronously()
     {
         var articleId = Guid.NewGuid();
@@ -64,7 +64,16 @@ public sealed class InheritanceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-INHERITANCE-TPT-ASYNC", "Microsoft.EntityFrameworkCore.RelationalEntityTypeBuilderExtensions.UseTptMappingStrategy", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
+    [BehavioralCoverage("EF10-INHERITANCE-TPH-DEFAULT-DISCRIMINATOR", "Microsoft.EntityFrameworkCore.Metadata.Builders.DiscriminatorBuilder HasDiscriminator()")]
+    public void TphDefaultDiscriminator_ConfiguresShadowDiscriminator()
+    {
+        using var context = ProviderTestRuntime.CreateContext();
+        var entityType = context.Model.FindEntityType(typeof(TphDefaultItem))!;
+        Assert.NotNull(entityType.FindDiscriminatorProperty());
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-INHERITANCE-TPT-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UseTptMappingStrategy(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entityTypeBuilder)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
     public async Task Tpt_PersistsAndMaterializesDerivedTypesAsynchronously()
     {
         var articleId = Guid.NewGuid();
@@ -126,7 +135,7 @@ public sealed class InheritanceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-INHERITANCE-TPC-ASYNC", "Microsoft.EntityFrameworkCore.RelationalEntityTypeBuilderExtensions.UseTpcMappingStrategy", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
+    [BehavioralCoverage("EF10-INHERITANCE-TPC-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UseTpcMappingStrategy(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entityTypeBuilder)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync", "System.Linq.Queryable.OfType")]
     public async Task Tpc_PersistsAndMaterializesDerivedTypesAsynchronously()
     {
         var articleId = Guid.NewGuid();

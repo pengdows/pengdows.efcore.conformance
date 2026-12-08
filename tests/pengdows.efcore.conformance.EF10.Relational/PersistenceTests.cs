@@ -337,7 +337,7 @@ public sealed class PersistenceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-PERSIST-ACCEPT-CHANGES-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.AcceptAllChanges")]
+    [BehavioralCoverage("EF10-PERSIST-ACCEPT-CHANGES-ASYNC", "System.Threading.Tasks.Task<System.Int32> SaveChangesAsync(System.Boolean acceptAllChangesOnSuccess, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.AcceptAllChanges")]
     public async Task SaveChangesAsync_CanDeferAcceptingTrackedChanges()
     {
         var person = new Person { Id = Guid.NewGuid(), Name = "Deferred acceptance", Age = 27 };
@@ -377,7 +377,7 @@ public sealed class PersistenceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-PERSIST-ACCEPT-CHANGES-SYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.AcceptAllChanges")]
+    [BehavioralCoverage("EF10-PERSIST-ACCEPT-CHANGES-SYNC", "System.Int32 SaveChanges(System.Boolean acceptAllChangesOnSuccess)", "Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker.AcceptAllChanges")]
     public async Task SaveChanges_CanDeferAcceptingTrackedChangesSynchronously()
     {
         var person = new Person { Id = Guid.NewGuid(), Name = "Deferred sync acceptance", Age = 28 };
@@ -610,7 +610,7 @@ public sealed class PersistenceTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-PERSIST-CONTEXT-ADD-RANGE-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.AddRangeAsync", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync")]
+    [BehavioralCoverage("EF10-PERSIST-CONTEXT-ADD-RANGE-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.AddRangeAsync", "System.Threading.Tasks.Task AddRangeAsync(System.Object[] entities)", "System.Threading.Tasks.Task AddRangeAsync(System.Collections.Generic.IEnumerable<System.Object> entities, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.AnyAsync")]
     public async Task DbContextAddRangeAsync_PersistsEveryEntity()
     {
         var people = CreatePeople("DbContextAddRangeAsync");
@@ -620,6 +620,7 @@ public sealed class PersistenceTests
         {
             await ProviderTestRuntime.InitializeAsync(write, cancellationToken);
             await write.AddRangeAsync(people, cancellationToken);
+            await write.AddRangeAsync(people.AsEnumerable(), cancellationToken);
             Assert.Equal(people.Length, await write.SaveChangesAsync(cancellationToken));
         }
 

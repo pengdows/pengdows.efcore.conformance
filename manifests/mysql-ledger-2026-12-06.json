@@ -1,0 +1,178 @@
+[
+ {
+  "suite": "behaviour",
+  "provider": "Oracle MySql.EntityFrameworkCore 10.0.12",
+  "server": "57",
+  "total": 52,
+  "passed": 1,
+  "failed": 51,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "Oracle MySql.EntityFrameworkCore 10.0.12",
+  "server": "84",
+  "total": 52,
+  "passed": 41,
+  "failed": 11,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "pengdows ADO.NET MySQL",
+  "server": "57",
+  "total": 52,
+  "passed": 51,
+  "failed": 1,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "pengdows ADO.NET MySQL",
+  "server": "84",
+  "total": 52,
+  "passed": 52,
+  "failed": 0,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "Pomelo-kit (our port)",
+  "server": "57",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "Pomelo-kit (our port)",
+  "server": "84",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "Pomelo (upstream 10.0.0-rtm.3)",
+  "server": "57",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "behaviour",
+  "provider": "Pomelo (upstream 10.0.0-rtm.3)",
+  "server": "84",
+  "total": 52,
+  "passed": 49,
+  "failed": 3,
+  "errors": 0,
+  "unsupported": 0,
+  "skipped": 0
+ },
+ {
+  "suite": "relational",
+  "provider": "Oracle MySql.EntityFrameworkCore 10.0.12",
+  "server": "57",
+  "total": 860,
+  "passed": 55,
+  "failed": 141,
+  "errors": 608,
+  "unsupported": 32,
+  "skipped": 24
+ },
+ {
+  "suite": "relational",
+  "provider": "Oracle MySql.EntityFrameworkCore 10.0.12",
+  "server": "84",
+  "total": 860,
+  "passed": 55,
+  "failed": 141,
+  "errors": 608,
+  "unsupported": 32,
+  "skipped": 24
+ },
+ {
+  "suite": "relational",
+  "provider": "pengdows ADO.NET MySQL",
+  "server": "57",
+  "total": 860,
+  "passed": 773,
+  "failed": 35,
+  "errors": 0,
+  "unsupported": 32,
+  "skipped": 20
+ },
+ {
+  "suite": "relational",
+  "provider": "pengdows ADO.NET MySQL",
+  "server": "84",
+  "total": 860,
+  "passed": 799,
+  "failed": 9,
+  "errors": 0,
+  "unsupported": 32,
+  "skipped": 20
+ },
+ {
+  "suite": "relational",
+  "provider": "Pomelo-kit (our port)",
+  "server": "57",
+  "total": 666,
+  "passed": 25,
+  "failed": 51,
+  "errors": 432,
+  "unsupported": 134,
+  "skipped": 24
+ },
+ {
+  "suite": "relational",
+  "provider": "Pomelo-kit (our port)",
+  "server": "84",
+  "total": 666,
+  "passed": 25,
+  "failed": 51,
+  "errors": 432,
+  "unsupported": 134,
+  "skipped": 24
+ },
+ {
+  "suite": "relational",
+  "provider": "Pomelo (upstream 10.0.0-rtm.3)",
+  "server": "57",
+  "total": 666,
+  "passed": 26,
+  "failed": 89,
+  "errors": 499,
+  "unsupported": 32,
+  "skipped": 20
+ },
+ {
+  "suite": "relational",
+  "provider": "Pomelo (upstream 10.0.0-rtm.3)",
+  "server": "84",
+  "total": 666,
+  "passed": 26,
+  "failed": 89,
+  "errors": 499,
+  "unsupported": 32,
+  "skipped": 20
+ }
+]

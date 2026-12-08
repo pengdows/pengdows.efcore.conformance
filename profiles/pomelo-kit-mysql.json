@@ -1,0 +1,6 @@
+{
+  "name": "Pomelo EF Core 10 port (pomelo-kit) MySQL",
+  "adapterAssembly": "../adapters/pengdows.efcore.conformance.Adapter.PomeloKitMySql/bin/Debug/net10.0/pengdows.efcore.conformance.Adapter.PomeloKitMySql.dll",
+  "adapterType": "pengdows.efcore.conformance.Adapter.PomeloKitMySql.PomeloKitMySqlAdapter",
+  "connectionString": "Server=${EFCORE_CONFORMANCE_MYSQL_HOST};Port=${EFCORE_CONFORMANCE_MYSQL_PORT};Database=${EFCORE_CONFORMANCE_MYSQL_DATABASE};User ID=${EFCORE_CONFORMANCE_MYSQL_USER};Password=${EFCORE_CONFORMANCE_MYSQL_PASSWORD};AllowPublicKeyRetrieval=True;SslMode=None"
+}

@@ -213,9 +213,9 @@ static string GetNativeTypeFamily(string databaseTypeName)
 
 async Task<int> RunProfileTestsAsync(string[] arguments)
 {
-    if (arguments.Length is < 4 or > 5 || (arguments.Length == 5 && arguments[4] != "--cleanup-database"))
+    if (arguments.Length is < 4 or > 7)
     {
-        Console.Error.WriteLine("Usage: --run-profile <provider-profile.json> <test-project> <report-directory> [--cleanup-database]");
+        Console.Error.WriteLine("Usage: --run-profile <provider-profile.json> <test-project> <report-directory> [--cleanup-database] [--test-filter <vstest-filter>]");
         return 2;
     }
 
@@ -230,9 +230,34 @@ async Task<int> RunProfileTestsAsync(string[] arguments)
             profile.AdapterType,
             arguments[3]
         };
-        if (arguments.Length == 5)
+        var cleanupDatabase = false;
+        string? testFilter = null;
+        for (var index = 4; index < arguments.Length; index++)
         {
-            runArguments.Add(arguments[4]);
+            if (arguments[index] == "--cleanup-database")
+            {
+                cleanupDatabase = true;
+            }
+            else if (arguments[index] == "--test-filter" && index + 1 < arguments.Length)
+            {
+                testFilter = arguments[++index];
+            }
+            else
+            {
+                Console.Error.WriteLine("Invalid run-profile option. Use --cleanup-database and --test-filter <vstest-filter>.");
+                return 2;
+            }
+        }
+
+        if (cleanupDatabase)
+        {
+            runArguments.Add("--cleanup-database");
+        }
+
+        if (testFilter is not null)
+        {
+            runArguments.Add("--test-filter");
+            runArguments.Add(testFilter);
         }
 
         Console.WriteLine($"Provider profile: {profile.Name}");
@@ -247,9 +272,9 @@ async Task<int> RunProfileTestsAsync(string[] arguments)
 
 async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionString = null)
 {
-    if (arguments.Length is < 5 or > 6 || (arguments.Length == 6 && arguments[5] != "--cleanup-database"))
+    if (arguments.Length is < 5 or > 8)
     {
-        Console.Error.WriteLine("Usage: --run <test-project> <adapter-assembly> <adapter-type> <report-directory> [--cleanup-database]");
+        Console.Error.WriteLine("Usage: --run <test-project> <adapter-assembly> <adapter-type> <report-directory> [--cleanup-database] [--test-filter <vstest-filter>]");
         return 2;
     }
 
@@ -258,7 +283,24 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
     var adapterPath = Path.GetFullPath(arguments[2]);
     var adapterType = arguments[3];
     var reportDirectory = Path.GetFullPath(arguments[4]);
-    var cleanupDatabase = arguments.Length == 6;
+    var cleanupDatabase = false;
+    string? testFilter = null;
+    for (var index = 5; index < arguments.Length; index++)
+    {
+        if (arguments[index] == "--cleanup-database")
+        {
+            cleanupDatabase = true;
+        }
+        else if (arguments[index] == "--test-filter" && index + 1 < arguments.Length)
+        {
+            testFilter = arguments[++index];
+        }
+        else
+        {
+            Console.Error.WriteLine("Invalid run option. Use --cleanup-database and --test-filter <vstest-filter>.");
+            return 2;
+        }
+    }
     Directory.CreateDirectory(reportDirectory);
 
     IProviderAdapter runAdapter;
@@ -324,7 +366,7 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
     startInfo.ArgumentList.Add("test");
     startInfo.ArgumentList.Add(project);
     startInfo.ArgumentList.Add("--filter");
-    startInfo.ArgumentList.Add("Category!=HarnessUnit");
+    startInfo.ArgumentList.Add(testFilter ?? "Category!=HarnessUnit");
     startInfo.ArgumentList.Add("--logger");
     startInfo.ArgumentList.Add("trx;LogFileName=conformance.trx");
     startInfo.ArgumentList.Add("--results-directory");
@@ -332,6 +374,8 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
     startInfo.Environment["PENGDOWS_EFCORE_ADAPTER_ASSEMBLY"] = adapterPath;
     startInfo.Environment["PENGDOWS_EFCORE_ADAPTER_TYPE"] = adapterType;
     startInfo.Environment["PENGDOWS_EFCORE_CONFORMANCE_CONNECTION_STRING"] = cs;
+    var methodTimingsPath = Path.Combine(reportDirectory, "test-method-timings.json");
+    startInfo.Environment["PENGDOWS_EFCORE_METHOD_TIMINGS_PATH"] = methodTimingsPath;
 
     using var process = new Process { StartInfo = startInfo };
     string stdout;
@@ -358,7 +402,8 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
     var coverageByMethod = LoadTestCoverage(testAssembly);
     var capabilitiesByMethod = LoadCapabilityRequirements(testAssembly);
     var severityByMethod = LoadSeverityRequirements(testAssembly);
-    var results = File.Exists(trxPath) ? ReadResults(trxPath, cs, coverageByMethod, capabilitiesByMethod, severityByMethod, runAdapter.Capabilities) : [];
+    var methodTimings = ReadMethodTimings(methodTimingsPath);
+    var results = File.Exists(trxPath) ? ReadResults(trxPath, cs, coverageByMethod, capabilitiesByMethod, severityByMethod, runAdapter.Capabilities, methodTimings) : [];
     var nativeTypeReportPath = Path.Combine(reportDirectory, "ado-net-types.json");
     if (nativeDiscoveryException is not null)
     {
@@ -414,8 +459,7 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
                 {
                     var type = group.First();
                     var mappings = testCases.Where(test => string.Equals(test.Mapping.DatabaseTypeName, type.DatabaseTypeName, StringComparison.OrdinalIgnoreCase) &&
-                        (test.Mapping.ProviderTypeId is null || string.Equals(test.Mapping.ProviderTypeId, type.ProviderTypeId, StringComparison.OrdinalIgnoreCase)) &&
-                        (test.Mapping.ClrType.FullName is null || type.ClrTypeName is null || string.Equals(test.Mapping.ClrType.FullName, type.ClrTypeName, StringComparison.Ordinal))).ToArray();
+                        (test.Mapping.ProviderTypeId is null || string.Equals(test.Mapping.ProviderTypeId, type.ProviderTypeId, StringComparison.OrdinalIgnoreCase))).ToArray();
                     var contracts = mappings.Select(test => $"EF10-NATIVE-TYPE-{test.ContractSuffix}").Distinct(StringComparer.Ordinal).ToArray();
                     var caseResults = results.Where(result => mappings.Any(test => result.DisplayName.Contains(test.TestName, StringComparison.Ordinal)))
                         .Where(result => result.DisplayName.Contains($"databaseTypeName: \"{type.DatabaseTypeName}\"", StringComparison.OrdinalIgnoreCase))
@@ -466,7 +510,7 @@ async Task<int> RunTestsAsync(string[] arguments, string? configuredConnectionSt
 
     await WriteReportsAsync(reportDirectory, runAdapter, project, results);
     Console.WriteLine($"Provider: {runAdapter.Name} {runAdapter.Version}");
-    Console.WriteLine($"Results: {results.Count} total; {results.Count(item => item.Outcome == ConformanceOutcome.Pass)} passed; {results.Count(item => item.Outcome is ConformanceOutcome.Fail or ConformanceOutcome.Untranslatable)} failed; {results.Count(item => item.Outcome == ConformanceOutcome.Unsupported)} unsupported; {results.Count(item => item.Outcome == ConformanceOutcome.UndeclaredCapability)} undeclared capabilities; {results.Count(item => item.Outcome == ConformanceOutcome.Error)} errors; {results.Count(item => item.Outcome is ConformanceOutcome.Skip or ConformanceOutcome.Inconclusive)} skipped/inconclusive.");
+    Console.WriteLine($"Results: {results.Count} total; {results.Count(item => item.Outcome == ConformanceOutcome.Pass)} passed; {results.Count(item => item.Outcome is ConformanceOutcome.Fail)} failed; {results.Count(item => item.Outcome == ConformanceOutcome.Untranslatable)} untranslatable; {results.Count(item => item.Outcome == ConformanceOutcome.Unsupported)} unsupported; {results.Count(item => item.Outcome == ConformanceOutcome.UndeclaredCapability)} undeclared capabilities; {results.Count(item => item.Outcome == ConformanceOutcome.Error)} errors; {results.Count(item => item.Outcome is ConformanceOutcome.Skip or ConformanceOutcome.Inconclusive)} skipped/inconclusive.");
     Console.WriteLine($"Reports written to {reportDirectory}");
     return results.Any(item => item.Outcome == ConformanceOutcome.Error) && process.ExitCode == 0 ? 1 : process.ExitCode;
 }
@@ -681,6 +725,35 @@ static async Task<int> ContractGateAsync(string[] arguments)
             .Where(attribute => GetAttributeTypeName(metadata, attribute) == typeof(BehavioralCoverageAttribute).FullName)
             .SelectMany(attribute => ReadBehavioralApiSelectors(metadata, attribute)))
         .ToHashSet(StringComparer.Ordinal);
+    var contractsByApiSelector = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+    foreach (var methodHandle in metadata.MethodDefinitions)
+    {
+        var method = metadata.GetMethodDefinition(methodHandle);
+        foreach (var attributeHandle in method.GetCustomAttributes())
+        {
+            var attribute = metadata.GetCustomAttribute(attributeHandle);
+            if (GetAttributeTypeName(metadata, attribute) != typeof(BehavioralCoverageAttribute).FullName)
+            {
+                continue;
+            }
+
+            var contractId = ReadContractConstructorArguments(metadata, attribute).FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(contractId))
+            {
+                continue;
+            }
+
+            foreach (var selector in ReadBehavioralApiSelectors(metadata, attribute))
+            {
+                if (!contractsByApiSelector.TryGetValue(selector, out var contracts))
+                {
+                    contractsByApiSelector.Add(selector, contracts = new HashSet<string>(StringComparer.Ordinal));
+                }
+
+                contracts.Add(contractId);
+            }
+        }
+    }
     foreach (var signature in CollectInvokedApiSignatures(assemblyPath, manifest.RootElement))
     {
         testApiSelectors.Add(signature);
@@ -712,6 +785,11 @@ static async Task<int> ContractGateAsync(string[] arguments)
         .Select(entry => entry.TryGetProperty("ApiSelector", out var selector) ? selector.GetString() : null)
         .Where(selector => !string.IsNullOrWhiteSpace(selector))
         .GroupBy(selector => selector!, StringComparer.Ordinal)
+        .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+    var apiSignatureCounts = manifest.RootElement.GetProperty("Entries").EnumerateArray()
+        .Select(entry => entry.TryGetProperty("Signature", out var signature) ? signature.GetString() : null)
+        .Where(signature => !string.IsNullOrWhiteSpace(signature))
+        .GroupBy(signature => signature!, StringComparer.Ordinal)
         .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
     var behaviors = behaviorDefinitions.Select(item =>
     {
@@ -746,18 +824,32 @@ static async Task<int> ContractGateAsync(string[] arguments)
     foreach (var entry in manifest.RootElement.GetProperty("Entries").EnumerateArray())
     {
         var signature = entry.TryGetProperty("Signature", out var signatureElement) ? signatureElement.GetString() ?? "" : "";
+        var declaringType = entry.TryGetProperty("DeclaringType", out var declaringTypeElement) ? declaringTypeElement.GetString() ?? "" : "";
+        var qualifiedSignature = declaringType.Length == 0 ? signature : $"{declaringType} {signature}";
         var disposition = entry.TryGetProperty("Disposition", out var dispositionElement) ? dispositionElement.GetString() ?? "unclassified" : "unclassified";
         var rationale = entry.TryGetProperty("DispositionReason", out var reasonElement) ? reasonElement.GetString() : null;
-        var linkedContracts = entry.TryGetProperty("BehavioralContracts", out var contractList)
+        var inventoryLinkedContracts = entry.TryGetProperty("BehavioralContracts", out var contractList)
             ? contractList.EnumerateArray().Select(value => value.GetString() ?? "").Where(value => value.Length > 0).ToArray()
             : [];
+        var selectorKeys = new[]
+        {
+            signature,
+            qualifiedSignature,
+            entry.TryGetProperty("ApiSelector", out var linkedSelector) ? linkedSelector.GetString() : null
+        }.Where(value => !string.IsNullOrWhiteSpace(value));
+        var linkedContracts = inventoryLinkedContracts
+            .Concat(selectorKeys.SelectMany(selector => contractsByApiSelector.GetValueOrDefault(selector!) ?? []))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         var linkedTests = linkedContracts.SelectMany(id => testMethods[id]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        var excluded = disposition is "not-applicable-with-rationale" or "ef-owned-no-provider-contract" or "excluded-ef-internal" or "excluded-obsolete-error"
+        var declaredExcluded = disposition is "not-applicable-with-rationale" or "ef-owned-no-provider-contract" or "excluded-ef-internal" or "excluded-obsolete-error"
             || entry.TryGetProperty("ProviderApplicable", out var applicable) && applicable.ValueKind == JsonValueKind.False;
         var apiSelector = entry.TryGetProperty("ApiSelector", out var apiSelectorElement) ? apiSelectorElement.GetString() : null;
         var selectorCount = apiSelector is not null ? apiSelectorCounts.GetValueOrDefault(apiSelector) : 0;
-        var exactApiSelectorLinked = !excluded && (testApiSelectors.Contains(signature)
-            || apiSelector is not null && testApiSelectors.Contains(apiSelector) && selectorCount == 1);
+        var exactApiSelectorLinked = testApiSelectors.Contains(signature) && apiSignatureCounts.GetValueOrDefault(signature) == 1
+            || testApiSelectors.Contains(qualifiedSignature)
+            || apiSelector is not null && testApiSelectors.Contains(apiSelector) && selectorCount == 1;
+        var excluded = declaredExcluded && !exactApiSelectorLinked;
         var overloadSelectorLinked = !excluded && apiSelector is not null && testApiSelectors.Contains(apiSelector) && selectorCount > 1;
         var isUnclassified = disposition is "unclassified" or "capability-gated" && string.IsNullOrWhiteSpace(rationale);
         // BehavioralContracts are API-family references. A unique API selector on an
@@ -843,6 +935,18 @@ static HashSet<string> CollectInvokedApiSignatures(string testAssemblyPath, Json
             entry => $"{entry.GetProperty("AssemblyName").GetString()}|{entry.GetProperty("ModuleVersionId").GetGuid():D}|{entry.GetProperty("MetadataToken").GetInt32()}",
             entry => entry.GetProperty("Signature").GetString() ?? "",
             StringComparer.Ordinal);
+    var tokenToQualifiedSignature = inventory.GetProperty("Entries").EnumerateArray()
+        .Where(entry => entry.GetProperty("MemberKind").GetString() == "Method"
+            && entry.GetProperty("Disposition").GetString() == "behavior-tested-family"
+            && entry.TryGetProperty("ProviderApplicable", out var applicable)
+            && applicable.ValueKind == JsonValueKind.True
+            && entry.TryGetProperty("MetadataToken", out var methodToken)
+            && methodToken.GetInt32() != 0
+            && entry.TryGetProperty("ModuleVersionId", out _))
+        .ToDictionary(
+            entry => $"{entry.GetProperty("AssemblyName").GetString()}|{entry.GetProperty("ModuleVersionId").GetGuid():D}|{entry.GetProperty("MetadataToken").GetInt32()}",
+            entry => $"{entry.GetProperty("DeclaringType").GetString()} {entry.GetProperty("Signature").GetString()}",
+            StringComparer.Ordinal);
     var signatures = new HashSet<string>(StringComparer.Ordinal);
     var opcodes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(field => field.FieldType == typeof(OpCode))
@@ -852,42 +956,81 @@ static HashSet<string> CollectInvokedApiSignatures(string testAssemblyPath, Json
     try
     {
         var assembly = loadContext.LoadFromAssemblyPath(testAssemblyPath);
+        var visitedMethods = new HashSet<MethodBase>();
+        void ScanMethod(MethodBase method)
+        {
+            if (!visitedMethods.Add(method)) return;
+            var il = method.GetMethodBody()?.GetILAsByteArray();
+            if (il is null) return;
+            var position = 0;
+            while (position < il.Length)
+            {
+                var opcodeByte = il[position++];
+                var opcodeValue = opcodeByte == 0xFE ? (ushort)(0xFE00 | il[position++]) : opcodeByte;
+                if (!opcodes.TryGetValue(opcodeValue, out var opcode))
+                    throw new BadImageFormatException($"Unknown IL opcode 0x{opcodeValue:X4} in {method.DeclaringType?.FullName}.{method.Name}.");
+                if (opcode.OperandType == OperandType.InlineMethod)
+                {
+                    var token = BitConverter.ToInt32(il, position);
+                    try
+                    {
+                        var target = method.Module.ResolveMethod(token, method.DeclaringType?.GetGenericArguments(), method.IsGenericMethod ? method.GetGenericArguments() : null);
+                        if (target is not null)
+                        {
+                            var definition = target is MethodInfo methodInfo && methodInfo.IsGenericMethod
+                                ? methodInfo.GetGenericMethodDefinition()
+                                : target;
+                            var key = $"{definition.Module.Assembly.GetName().Name}|{definition.Module.ModuleVersionId:D}|{definition.MetadataToken}";
+                            if (tokenToSignature.TryGetValue(key, out var signature)) signatures.Add(signature);
+                            if (tokenToQualifiedSignature.TryGetValue(key, out var qualifiedSignature)) signatures.Add(qualifiedSignature);
+                            if (definition.Module.Assembly == assembly && definition.DeclaringType is not null)
+                            {
+                                ScanMethod(definition);
+                                if (definition is ConstructorInfo && IsDbContextType(definition.DeclaringType))
+                                {
+                                    var contextType = definition.DeclaringType;
+                                    var onModelCreating = contextType.GetMethod("OnModelCreating", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                                    if (onModelCreating is not null) ScanMethod(onModelCreating);
+                                    var configureConventions = contextType.GetMethod("ConfigureConventions", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                                    if (configureConventions is not null) ScanMethod(configureConventions);
+                                }
+                            }
+                        }
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Some method tokens reference generic contexts that cannot be resolved outside execution.
+                    }
+                }
+                position += OperandSize(opcode.OperandType, il, position);
+            }
+        }
         foreach (var type in assembly.GetTypes())
         {
             foreach (var testMethod in type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             {
                 if (!CustomAttributeData.GetCustomAttributes(testMethod).Any(attribute => attribute.AttributeType.FullName == typeof(BehavioralCoverageAttribute).FullName))
                     continue;
-                var il = testMethod.GetMethodBody()?.GetILAsByteArray();
-                if (il is null) continue;
-                var position = 0;
-                while (position < il.Length)
+                ScanMethod(testMethod);
+                var stateMachineAttribute = CustomAttributeData.GetCustomAttributes(testMethod)
+                    .FirstOrDefault(attribute => attribute.AttributeType.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute");
+                var stateMachineTypeName = stateMachineAttribute?.ConstructorArguments.FirstOrDefault().Value as Type;
+                if (stateMachineTypeName is not null)
                 {
-                    var opcodeByte = il[position++];
-                    var opcodeValue = opcodeByte == 0xFE ? (ushort)(0xFE00 | il[position++]) : opcodeByte;
-                    if (!opcodes.TryGetValue(opcodeValue, out var opcode))
-                        throw new BadImageFormatException($"Unknown IL opcode 0x{opcodeValue:X4} in {testMethod.DeclaringType?.FullName}.{testMethod.Name}.");
-                    if (opcode.OperandType == OperandType.InlineMethod)
+                    var moveNext = stateMachineTypeName.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                    if (moveNext is not null) ScanMethod(moveNext);
+                }
+                var declaringTypeName = testMethod.DeclaringType?.FullName;
+                if (declaringTypeName is null) continue;
+                foreach (var generatedType in assembly.GetTypes().Where(candidate =>
+                             candidate.DeclaringType == testMethod.DeclaringType &&
+                             candidate.Name.Contains("<", StringComparison.Ordinal)))
+                {
+                    foreach (var generatedMethod in generatedType.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     {
-                        var token = BitConverter.ToInt32(il, position);
-                        try
-                        {
-                            var target = testMethod.Module.ResolveMethod(token, testMethod.DeclaringType?.GetGenericArguments(), testMethod.IsGenericMethod ? testMethod.GetGenericArguments() : null);
-                            if (target is not null)
-                            {
-                                var definition = target is MethodInfo methodInfo && methodInfo.IsGenericMethod
-                                    ? methodInfo.GetGenericMethodDefinition()
-                                    : target;
-                                var key = $"{definition.Module.Assembly.GetName().Name}|{definition.Module.ModuleVersionId:D}|{definition.MetadataToken}";
-                                if (tokenToSignature.TryGetValue(key, out var signature)) signatures.Add(signature);
-                            }
-                        }
-                        catch (ArgumentException)
-                        {
-                            // Some method tokens reference generic contexts that cannot be resolved outside execution.
-                        }
+                        if (generatedMethod.Name.Contains(testMethod.Name, StringComparison.Ordinal))
+                            ScanMethod(generatedMethod);
                     }
-                    position += OperandSize(opcode.OperandType, il, position);
                 }
             }
         }
@@ -897,6 +1040,16 @@ static HashSet<string> CollectInvokedApiSignatures(string testAssemblyPath, Json
         loadContext.Unload();
     }
     return signatures;
+}
+
+static bool IsDbContextType(Type? type)
+{
+    for (var current = type; current is not null; current = current.BaseType)
+    {
+        if (current.FullName == typeof(DbContext).FullName) return true;
+    }
+
+    return false;
 }
 
 static int OperandSize(OperandType operandType, byte[] il, int position) => operandType switch
@@ -1062,8 +1215,8 @@ static async Task<int> CompareReportsAsync(string[] arguments)
         return 2;
     }
 
-    var candidateByName = candidate.Results.ToDictionary(result => result.DisplayName, StringComparer.Ordinal);
-    var referenceByName = reference.Results.ToDictionary(result => result.DisplayName, StringComparer.Ordinal);
+    var candidateByName = candidate.Results.ToDictionary(ComparisonKey, StringComparer.Ordinal);
+    var referenceByName = reference.Results.ToDictionary(ComparisonKey, StringComparer.Ordinal);
     var allNames = candidateByName.Keys.Concat(referenceByName.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
     var comparisons = allNames.Select(name =>
     {
@@ -1072,13 +1225,27 @@ static async Task<int> CompareReportsAsync(string[] arguments)
         var classification = ClassifyComparison(candidateResult, referenceResult);
         return new ConformanceComparisonResult(
             candidateResult?.ContractId ?? referenceResult?.ContractId ?? name,
-            name,
+            candidateResult?.DisplayName ?? referenceResult?.DisplayName ?? name,
             candidateResult?.Outcome,
             referenceResult?.Outcome,
             classification,
             candidateResult?.Reason,
-            referenceResult?.Reason);
+            referenceResult?.Reason)
+        {
+            CandidateMethodExecutionMilliseconds = candidateResult?.TestMethodExecutionMilliseconds,
+            ReferenceMethodExecutionMilliseconds = referenceResult?.TestMethodExecutionMilliseconds
+        };
     }).ToArray();
+    var candidatePassCases = comparisons.Where(item => item.CandidateOutcome == ConformanceOutcome.Pass)
+        .Select(ComparisonCase).ToArray();
+    var referencePassCases = comparisons.Where(item => item.ReferenceOutcome == ConformanceOutcome.Pass)
+        .Select(ComparisonCase).ToArray();
+    var sharedPassCases = comparisons.Where(item => item.CandidateOutcome == ConformanceOutcome.Pass && item.ReferenceOutcome == ConformanceOutcome.Pass)
+        .Select(ComparisonCase).ToArray();
+    var candidateOnlyPassCases = comparisons.Where(item => item.CandidateOutcome == ConformanceOutcome.Pass && item.ReferenceOutcome != ConformanceOutcome.Pass)
+        .Select(ComparisonCase).ToArray();
+    var referenceOnlyPassCases = comparisons.Where(item => item.ReferenceOutcome == ConformanceOutcome.Pass && item.CandidateOutcome != ConformanceOutcome.Pass)
+        .Select(ComparisonCase).ToArray();
     var report = new ConformanceComparisonReport(
         DateTimeOffset.UtcNow,
         candidate.EfCoreVersion,
@@ -1088,14 +1255,53 @@ static async Task<int> CompareReportsAsync(string[] arguments)
         comparisons.Count(item => item.Classification == "PASS_ON_BOTH"),
         comparisons.Count(item => item.Classification == "CANDIDATE_ONLY_FAILURE"),
         comparisons.Count(item => item.Classification == "FAILS_ON_REFERENCE_TOO"),
+        comparisons.Count(item => item.ReferenceOutcome == ConformanceOutcome.Pass),
+        comparisons.Count(item => item.ReferenceOutcome == ConformanceOutcome.Pass && item.CandidateOutcome == ConformanceOutcome.Pass),
+        comparisons.Count(item => item.ReferenceOutcome == ConformanceOutcome.Pass && item.CandidateOutcome != ConformanceOutcome.Pass),
+        comparisons.All(item => item.ReferenceOutcome != ConformanceOutcome.Pass || item.CandidateOutcome == ConformanceOutcome.Pass),
+        candidate.Results.GroupBy(item => item.Outcome).ToDictionary(group => group.Key.ToString(), group => group.Count(), StringComparer.Ordinal),
+        reference.Results.GroupBy(item => item.Outcome).ToDictionary(group => group.Key.ToString(), group => group.Count(), StringComparer.Ordinal),
+        sharedPassCases,
+        candidateOnlyPassCases,
+        referenceOnlyPassCases,
+        comparisons.Where(item => item.CandidateOutcome == ConformanceOutcome.Unsupported && item.ReferenceOutcome == ConformanceOutcome.Unsupported)
+            .Select(ComparisonCase).ToArray(),
+        comparisons.Where(item => item.Classification == "CAPABILITY_OUTCOME_DIFFERS").Select(ComparisonCase).ToArray(),
+        comparisons.Where(item => item.CandidateOutcome is ConformanceOutcome.Fail or ConformanceOutcome.Untranslatable).Select(ComparisonCase).ToArray(),
+        comparisons.Where(item => item.ReferenceOutcome is ConformanceOutcome.Fail or ConformanceOutcome.Untranslatable).Select(ComparisonCase).ToArray(),
+        comparisons.Where(item => item.CandidateMethodExecutionMilliseconds.HasValue || item.ReferenceMethodExecutionMilliseconds.HasValue)
+            .Select(item => new ProviderComparisonTiming(item.ContractId, item.DisplayName, item.CandidateMethodExecutionMilliseconds,
+                item.ReferenceMethodExecutionMilliseconds, item.CandidateMethodExecutionMilliseconds - item.ReferenceMethodExecutionMilliseconds))
+            .ToArray(),
         comparisons);
     var outputPath = Path.GetFullPath(arguments[3]);
     Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
     await using var output = File.Create(outputPath);
     await JsonSerializer.SerializeAsync(output, report, options);
-    Console.WriteLine($"Compared {report.Total} cases: {report.PassedOnBoth} pass on both; {report.CandidateOnlyFailures} fail only on candidate; {report.FailuresAlsoOnReference} fail on reference too.");
+    Console.WriteLine($"Compared {report.Total} cases: {report.PassedOnBoth} pass on both; {report.CandidateOnlyFailures} candidate-only hard failures; {report.FailuresAlsoOnReference} fail on both.");
+    Console.WriteLine($"Reference-pass coverage: {report.CandidatePassesOnReferencePasses}/{report.ReferencePasses} passed by candidate; {report.ReferencePassGaps} reference-pass cases are not passing on candidate. Meets-or-exceeds reference: {report.MeetsOrExceedsReference}.");
+    Console.WriteLine($"Pass intersection: {report.SharedPassCases.Count}; candidate-only passes: {report.CandidateOnlyPassCases.Count}; reference-only passes: {report.ReferenceOnlyPassCases.Count}; unsupported on both: {report.UnsupportedOnBoth.Count}; capability differences: {report.CapabilityDifferences.Count}.");
+    Console.WriteLine($"Test-method timing: {report.Timings.Count} cases have at least one measurement; timings exclude test construction, setup, cleanup, and teardown.");
     Console.WriteLine($"Comparison written to {outputPath}");
     return 0;
+}
+
+static ProviderComparisonCase ComparisonCase(ConformanceComparisonResult item) => new(item.ContractId, item.DisplayName);
+
+static string ComparisonKey(ConformanceResult result)
+{
+    // Native type theory rows are generated independently from each provider's mapping profile.
+    // Their probe indices are local to that profile; compare the same operation/type/value instead.
+    if (result.ContractId.StartsWith("EF10-NATIVE-TYPE-", StringComparison.Ordinal))
+    {
+        return System.Text.RegularExpressions.Regex.Replace(
+            result.DisplayName,
+            @"probeIndex: -?\d+,\s*",
+            string.Empty,
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    return result.DisplayName;
 }
 
 static string ClassifyComparison(ConformanceResult? candidate, ConformanceResult? reference)
@@ -1173,7 +1379,8 @@ static List<ConformanceResult> ReadResults(
     IReadOnlyDictionary<string, HashSet<string>> coverageByMethod,
     IReadOnlyDictionary<string, HashSet<string>> capabilitiesByMethod,
     IReadOnlyDictionary<string, ConformanceSeverity> severityByMethod,
-    ProviderCapabilities capabilities)
+    ProviderCapabilities capabilities,
+    IReadOnlyDictionary<string, Queue<double>> methodTimings)
 {
     var document = XDocument.Load(trxPath);
     var ns = document.Root?.Name.Namespace ?? XNamespace.None;
@@ -1204,8 +1411,19 @@ static List<ConformanceResult> ReadResults(
             ? string.Join(",", contracts.Order(StringComparer.Ordinal))
             : name;
         var severity = severityByMethod.TryGetValue(methodKey, out var configuredSeverity) ? configuredSeverity : ConformanceSeverity.Hard;
-        return new ConformanceResult(contractId, name, outcome, message is null ? null : Sanitize(message, connectionString), exceptionType, severity);
+        return new ConformanceResult(contractId, name, outcome, message is null ? null : Sanitize(message, connectionString), exceptionType, severity)
+        {
+            TestMethodExecutionMilliseconds = methodTimings.TryGetValue(name, out var timings) && timings.TryDequeue(out var milliseconds) ? milliseconds : null
+        };
     }).ToList();
+}
+
+static Dictionary<string, Queue<double>> ReadMethodTimings(string path)
+{
+    if (!File.Exists(path)) return new Dictionary<string, Queue<double>>(StringComparer.Ordinal);
+    var entries = JsonSerializer.Deserialize<List<TestMethodTimingEntry>>(File.ReadAllText(path)) ?? [];
+    return entries.GroupBy(entry => entry.DisplayName, StringComparer.Ordinal)
+        .ToDictionary(group => group.Key, group => new Queue<double>(group.Select(entry => entry.Milliseconds)), StringComparer.Ordinal);
 }
 
 static Dictionary<string, HashSet<string>> LoadCapabilityRequirements(string assemblyPath)
@@ -1373,9 +1591,17 @@ static void PrintUsage()
 }
 
 internal sealed record AdapterLoadReport(string Provider, string ProviderVersion, string AdapterType, string[] DeclaredSupportedFeatures, string[] DeclaredUnsupportedFeatures, string Status);
-internal sealed record ConformanceRunReport(DateTimeOffset GeneratedAtUtc, string EfCoreVersion, string TestProject, string Provider, string ProviderVersion, int Total, int Passed, int Failed, int Untranslatable, int Unsupported, int UndeclaredCapabilities, int Errors, int Skipped, int Inconclusive, IReadOnlyList<ConformanceResult> Results);
-internal sealed record ConformanceComparisonResult(string ContractId, string DisplayName, ConformanceOutcome? CandidateOutcome, ConformanceOutcome? ReferenceOutcome, string Classification, string? CandidateReason, string? ReferenceReason);
-internal sealed record ConformanceComparisonReport(DateTimeOffset GeneratedAtUtc, string EfCoreVersion, string CandidateProvider, string ReferenceProvider, int Total, int PassedOnBoth, int CandidateOnlyFailures, int FailuresAlsoOnReference, IReadOnlyList<ConformanceComparisonResult> Results);
+internal sealed record ConformanceRunReport(DateTimeOffset GeneratedAtUtc, string EfCoreVersion, string TestProject, string Provider, string ProviderVersion, int Total, int Passed, int Failed, int Untranslatable, int Unsupported, int UndeclaredCapabilities, int Errors, int Skipped, int Inconclusive, IReadOnlyList<ConformanceResult> Results)
+;
+internal sealed record ConformanceComparisonResult(string ContractId, string DisplayName, ConformanceOutcome? CandidateOutcome, ConformanceOutcome? ReferenceOutcome, string Classification, string? CandidateReason, string? ReferenceReason)
+{
+    public double? CandidateMethodExecutionMilliseconds { get; init; }
+    public double? ReferenceMethodExecutionMilliseconds { get; init; }
+}
+internal sealed record ProviderComparisonCase(string ContractId, string DisplayName);
+internal sealed record ProviderComparisonTiming(string ContractId, string DisplayName, double? CandidateMilliseconds, double? ReferenceMilliseconds, double? CandidateMinusReferenceMilliseconds);
+internal sealed record TestMethodTimingEntry(string DisplayName, double Milliseconds);
+internal sealed record ConformanceComparisonReport(DateTimeOffset GeneratedAtUtc, string EfCoreVersion, string CandidateProvider, string ReferenceProvider, int Total, int PassedOnBoth, int CandidateOnlyFailures, int FailuresAlsoOnReference, int ReferencePasses, int CandidatePassesOnReferencePasses, int ReferencePassGaps, bool MeetsOrExceedsReference, IReadOnlyDictionary<string, int> CandidateOutcomeCounts, IReadOnlyDictionary<string, int> ReferenceOutcomeCounts, IReadOnlyList<ProviderComparisonCase> SharedPassCases, IReadOnlyList<ProviderComparisonCase> CandidateOnlyPassCases, IReadOnlyList<ProviderComparisonCase> ReferenceOnlyPassCases, IReadOnlyList<ProviderComparisonCase> UnsupportedOnBoth, IReadOnlyList<ProviderComparisonCase> CapabilityDifferences, IReadOnlyList<ProviderComparisonCase> CandidateFailureCases, IReadOnlyList<ProviderComparisonCase> ReferenceFailureCases, IReadOnlyList<ProviderComparisonTiming> Timings, IReadOnlyList<ConformanceComparisonResult> Results);
 
 internal sealed class ApiTestAssemblyLoadContext(string assemblyPath) : AssemblyLoadContext(isCollectible: true)
 {

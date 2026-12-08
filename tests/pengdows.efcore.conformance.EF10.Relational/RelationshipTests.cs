@@ -9,6 +9,47 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class RelationshipTests
 {
     [Fact]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-EAGER-LOADING-SYNC",
+        "System.Linq.IQueryable<TEntity> Include<TEntity>(System.Linq.IQueryable<TEntity> source, System.String navigationPropertyPath) where TEntity : class",
+        "Microsoft.EntityFrameworkCore.Query.IIncludableQueryable<TEntity, TProperty> ThenInclude<TEntity, TPreviousProperty, TProperty>(Microsoft.EntityFrameworkCore.Query.IIncludableQueryable<TEntity, TPreviousProperty> source, System.Linq.Expressions.Expression<System.Func<TPreviousProperty, TProperty>> navigationPropertyPath) where TEntity : class")]
+    public async Task StringIncludeAndReferenceThenIncludeLoadRelatedRows()
+    {
+        var blogId = Guid.NewGuid();
+        var postId = Guid.NewGuid();
+        var commentId = Guid.NewGuid();
+        await using (var seed = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(seed, TestContext.Current.CancellationToken);
+            seed.Blogs.Add(new Blog
+            {
+                Id = blogId,
+                Name = $"include-{blogId:N}",
+                Posts =
+                [
+                    new Post
+                    {
+                        Id = postId,
+                        Title = "included post",
+                        Comments = [new Comment { Id = commentId, Text = "included comment" }]
+                    }
+                ]
+            });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var query = ProviderTestRuntime.CreateContext();
+        var byString = await query.Blogs.AsNoTracking().Include("Posts")
+            .SingleAsync(blog => blog.Id == blogId, TestContext.Current.CancellationToken);
+        Assert.Equal(postId, Assert.Single(byString.Posts).Id);
+
+        var byReference = await query.Set<Post>()
+            .Include(post => post.Blog)
+            .ThenInclude(blog => blog!.Posts)
+            .SingleAsync(post => post.Id == postId, TestContext.Current.CancellationToken);
+        Assert.Contains(byReference.Blog!.Posts, post => post.Id == postId);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-QUERY-NESTED-COLLECTION-PROJECTION-ASYNC", "System.Linq.Queryable.Select", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task NestedCollectionProjection_ReturnsOrderedBlogPostAndCommentShapeAsynchronously()
     {
@@ -229,7 +270,70 @@ public sealed class RelationshipTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-RELATIONSHIPS-MANY-TO-MANY-SYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder.UsingEntity", "Microsoft.EntityFrameworkCore.DbSet`1.AddRange", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include", "System.Linq.Queryable.Single")]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-OPTIONAL-DEPENDENT-DELETE-SYNC", "Microsoft.EntityFrameworkCore.DbContext.Remove", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Single")]
+    public async Task RemovingOptionalDependentPreservesPrincipalSynchronously()
+    {
+        var account = new Account
+        {
+            Id = Guid.NewGuid(),
+            Name = $"optional-dependent-{Guid.NewGuid():N}",
+            Settings = new AccountSettings { Value = "temporary" }
+        };
+        await using (var seed = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(seed, TestContext.Current.CancellationToken);
+            seed.Accounts.Add(account);
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var update = ProviderTestRuntime.CreateContext())
+        {
+            var tracked = update.Accounts.Include(item => item.Settings).Single(item => item.Id == account.Id);
+            update.Remove(tracked.Settings!);
+            Assert.Equal(1, update.SaveChanges());
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        var actual = verify.Accounts.Include(item => item.Settings).Single(item => item.Id == account.Id);
+        Assert.Equal(account.Name, actual.Name);
+        Assert.Null(actual.Settings);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-OPTIONAL-DEPENDENT-DELETE-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.Remove", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
+    public async Task RemovingOptionalDependentPreservesPrincipalAsynchronously()
+    {
+        var account = new Account
+        {
+            Id = Guid.NewGuid(),
+            Name = $"optional-dependent-{Guid.NewGuid():N}",
+            Settings = new AccountSettings { Value = "temporary" }
+        };
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var seed = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(seed, cancellationToken);
+            seed.Accounts.Add(account);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (var update = ProviderTestRuntime.CreateContext())
+        {
+            var tracked = await update.Accounts.Include(item => item.Settings)
+                .SingleAsync(item => item.Id == account.Id, cancellationToken);
+            update.Remove(tracked.Settings!);
+            Assert.Equal(1, await update.SaveChangesAsync(cancellationToken));
+        }
+
+        await using var verify = ProviderTestRuntime.CreateContext();
+        var actual = await verify.Accounts.Include(item => item.Settings)
+            .SingleAsync(item => item.Id == account.Id, cancellationToken);
+        Assert.Equal(account.Name, actual.Name);
+        Assert.Null(actual.Settings);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-MANY-TO-MANY-SYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Type joinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Type joinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Type joinEntityType, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Type joinEntityType, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Type joinEntityType, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Type joinEntityType, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.Type joinEntityType, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.Metadata.Builders.CollectionCollectionBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder UsingEntity(System.String joinEntityName, System.Type joinEntityType, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureRight, System.Func<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder, Microsoft.EntityFrameworkCore.Metadata.Builders.ReferenceCollectionBuilder> configureLeft, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> configureJoinEntityType)", "Microsoft.EntityFrameworkCore.DbSet`1.AddRange", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.Include", "System.Linq.Queryable.Single")]
     public async Task ManyToManySkipNavigations_PersistAndLoadBothDirectionsSynchronously()
     {
         var algebraId = Guid.NewGuid();
@@ -252,6 +356,20 @@ public sealed class RelationshipTests
         }
 
         await using var verify = ProviderTestRuntime.CreateContext();
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.AlternateLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.ConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.TypedConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedTypedConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.RelationshipConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.TypedRelationshipConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedRelationshipConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedTypedRelationshipConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.FullyConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.TypedFullyConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedFullyConfiguredLearners)));
+        Assert.NotNull(verify.Model.FindEntityType(typeof(Course))!.FindSkipNavigation(nameof(Course.NamedTypedFullyConfiguredLearners)));
         var loadedAlgebra = verify.Courses.Include(course => course.Learners).Single(course => course.Id == algebraId);
         var loadedHistory = verify.Courses.Include(course => course.Learners).Single(course => course.Id == historyId);
         var loadedAda = verify.Learners.Include(learner => learner.Courses).Single(learner => learner.Id == adaId);
@@ -461,7 +579,7 @@ public sealed class RelationshipTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-RELATIONSHIPS-EXPLICIT-LOAD-ASYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry.LoadAsync", "System.Threading.Tasks.Task LoadAsync(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.ChangeTracking.NavigationEntry.IsLoaded", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry.LoadAsync", "System.Threading.Tasks.Task LoadAsync(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options, System.Threading.CancellationToken cancellationToken = null)")]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-EXPLICIT-LOAD-ASYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry.LoadAsync", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry System.Threading.Tasks.Task LoadAsync(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry System.Threading.Tasks.Task LoadAsync(System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.ChangeTracking.NavigationEntry.IsLoaded", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry.LoadAsync", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry System.Threading.Tasks.Task LoadAsync(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry System.Threading.Tasks.Task LoadAsync(System.Threading.CancellationToken cancellationToken = null)")]
     public async Task NavigationEntryLoadAsync_LoadsCollectionAndReference()
     {
         var blog = await CreateBlogAsync();
@@ -473,6 +591,7 @@ public sealed class RelationshipTests
             var posts = collectionContext.Entry(trackedBlog).Collection(item => item.Posts);
 
             Assert.False(posts.IsLoaded);
+            await posts.LoadAsync(TestContext.Current.CancellationToken);
             await posts.LoadAsync(LoadOptions.ForceIdentityResolution, TestContext.Current.CancellationToken);
             Assert.True(posts.IsLoaded);
             Assert.Equal(new[] { "First", "Second" }, trackedBlog.Posts.Select(post => post.Title).Order().ToArray());
@@ -484,13 +603,14 @@ public sealed class RelationshipTests
         var reference = referenceContext.Entry(trackedPost).Reference(item => item.Blog);
 
         Assert.False(reference.IsLoaded);
+        await reference.LoadAsync(TestContext.Current.CancellationToken);
         await reference.LoadAsync(LoadOptions.ForceIdentityResolution, TestContext.Current.CancellationToken);
         Assert.True(reference.IsLoaded);
         Assert.Equal(blog.Id, trackedPost.Blog!.Id);
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-RELATIONSHIPS-EXPLICIT-LOAD-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry.Load", "System.Void Load(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options)", "Microsoft.EntityFrameworkCore.ChangeTracking.NavigationEntry.IsLoaded", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry.Load", "System.Void Load(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options)")]
+    [BehavioralCoverage("EF10-RELATIONSHIPS-EXPLICIT-LOAD-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry.Load", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry System.Void Load(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options)", "Microsoft.EntityFrameworkCore.ChangeTracking.CollectionEntry System.Void Load()", "Microsoft.EntityFrameworkCore.ChangeTracking.NavigationEntry.IsLoaded", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry.Load", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry System.Void Load(Microsoft.EntityFrameworkCore.ChangeTracking.LoadOptions options)", "Microsoft.EntityFrameworkCore.ChangeTracking.ReferenceEntry System.Void Load()")]
     public async Task NavigationEntryLoad_LoadsCollectionAndReferenceSynchronously()
     {
         var blog = await CreateBlogAsync();
@@ -501,6 +621,7 @@ public sealed class RelationshipTests
             var posts = collectionContext.Entry(trackedBlog).Collection(item => item.Posts);
 
             Assert.False(posts.IsLoaded);
+            posts.Load();
             posts.Load(LoadOptions.ForceIdentityResolution);
             Assert.True(posts.IsLoaded);
             Assert.Equal(new[] { "First", "Second" }, trackedBlog.Posts.Select(post => post.Title).Order().ToArray());
@@ -511,6 +632,7 @@ public sealed class RelationshipTests
         var reference = referenceContext.Entry(trackedPost).Reference(item => item.Blog);
 
         Assert.False(reference.IsLoaded);
+        reference.Load();
         reference.Load(LoadOptions.ForceIdentityResolution);
         Assert.True(reference.IsLoaded);
         Assert.Equal(blog.Id, trackedPost.Blog!.Id);

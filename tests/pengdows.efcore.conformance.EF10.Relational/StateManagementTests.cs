@@ -24,15 +24,16 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-FIND-ASYNC", "Microsoft.EntityFrameworkCore.DbSet`1.FindAsync", "Microsoft.EntityFrameworkCore.DbContext.Entry")]
+    [BehavioralCoverage("EF10-TRACKING-FIND-ASYNC", "Microsoft.EntityFrameworkCore.DbSet`1.FindAsync", "Microsoft.EntityFrameworkCore.DbSet`1 System.Threading.Tasks.ValueTask<TEntity> FindAsync(System.Object[] keyValues, System.Threading.CancellationToken cancellationToken)", "Microsoft.EntityFrameworkCore.DbContext.Entry")]
     public async Task FindAsync_ReturnsTrackedEntityAndReusesIt()
     {
         var id = Guid.NewGuid();
         await SeedAsync(id);
 
         await using var context = ProviderTestRuntime.CreateContext();
-        var first = await context.People.FindAsync([id], TestContext.Current.CancellationToken);
-        var second = await context.People.FindAsync([id], TestContext.Current.CancellationToken);
+        var keyValues = new object[] { id };
+        var first = await context.People.FindAsync(keyValues, TestContext.Current.CancellationToken);
+        var second = await context.People.FindAsync(keyValues, TestContext.Current.CancellationToken);
 
         Assert.NotNull(first);
         Assert.Same(first, second);
@@ -40,7 +41,7 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-FIND-ASYNC-NO-TOKEN", "Microsoft.EntityFrameworkCore.DbSet`1.FindAsync")]
+    [BehavioralCoverage("EF10-TRACKING-FIND-ASYNC-NO-TOKEN", "Microsoft.EntityFrameworkCore.DbSet`1.FindAsync", "Microsoft.EntityFrameworkCore.DbSet`1 System.Threading.Tasks.ValueTask<TEntity> FindAsync(System.Object[] keyValues)")]
 #pragma warning disable xUnit1051 // Exercise the public overload that intentionally omits CancellationToken.
     public async Task FindAsync_WithoutCancellationTokenLoadsAndTracksEntity()
     {
@@ -349,7 +350,7 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-DATABASE-VALUES-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.GetDatabaseValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.GetValue")]
+    [BehavioralCoverage("EF10-TRACKING-DATABASE-VALUES-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.GetDatabaseValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.GetValue", "TValue GetValue<TValue>(Microsoft.EntityFrameworkCore.Metadata.IProperty property)")]
     public async Task GetDatabaseValues_ReadsCurrentDatabaseStateWithoutReplacingTrackedValues()
     {
         var id = Guid.NewGuid();
@@ -362,7 +363,7 @@ public sealed class StateManagementTests
         var databaseValues = trackedContext.Entry(person).GetDatabaseValues();
 
         Assert.NotNull(databaseValues);
-        Assert.Equal("Updated by another context", databaseValues.GetValue<string>(nameof(Person.Name)));
+        Assert.Equal("Updated by another context", databaseValues.GetValue<string>(trackedContext.Entry(person).Property(nameof(Person.Name)).Metadata));
         Assert.Equal($"Tracked {id:N}", person.Name);
     }
 
@@ -659,7 +660,7 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-PROPERTY-ENTRY-ASYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1.Property", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.OriginalValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry`2.CurrentValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.IsModified", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
+    [BehavioralCoverage("EF10-TRACKING-PROPERTY-ENTRY-ASYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1 Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry<TEntity, TProperty> Property<TProperty>(Microsoft.EntityFrameworkCore.Metadata.IProperty property)", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.OriginalValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry`2.CurrentValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.IsModified", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
     public async Task PropertyEntry_ExposesOriginalAndModifiedValuesAsynchronously()
     {
         var id = Guid.NewGuid();
@@ -669,10 +670,16 @@ public sealed class StateManagementTests
         {
             var person = await context.People.SingleAsync(item => item.Id == id, TestContext.Current.CancellationToken);
             var age = context.Entry(person).Property(item => item.Age);
+            var ageByName = context.Entry(person).Property(nameof(Person.Age));
+            var ageByMetadata = context.Entry(person).Property(age.Metadata);
 
             Assert.Equal(50, age.OriginalValue);
+            Assert.Equal(age.Metadata, ageByMetadata.Metadata);
+            Assert.Equal(50, ageByName.CurrentValue);
             age.CurrentValue = 37;
             Assert.True(age.IsModified);
+            Assert.Equal(37, ageByName.CurrentValue);
+            Assert.Equal(37, ageByMetadata.CurrentValue);
             Assert.Equal(37, age.CurrentValue);
             Assert.Equal(1, await context.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
@@ -685,7 +692,7 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-PROPERTY-ENTRY-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1.Property", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.OriginalValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry`2.CurrentValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.IsModified", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
+    [BehavioralCoverage("EF10-TRACKING-PROPERTY-ENTRY-SYNC", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry`1 Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry<TEntity, TProperty> Property<TProperty>(Microsoft.EntityFrameworkCore.Metadata.IProperty property)", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.OriginalValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry`2.CurrentValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry.IsModified", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
     public async Task PropertyEntry_ExposesOriginalAndModifiedValuesSynchronously()
     {
         var id = Guid.NewGuid();
@@ -695,10 +702,16 @@ public sealed class StateManagementTests
         {
             var person = context.People.Single(item => item.Id == id);
             var age = context.Entry(person).Property(item => item.Age);
+            var ageByName = context.Entry(person).Property(nameof(Person.Age));
+            var ageByMetadata = context.Entry(person).Property(age.Metadata);
 
             Assert.Equal(50, age.OriginalValue);
+            Assert.Equal(age.Metadata, ageByMetadata.Metadata);
+            Assert.Equal(50, ageByName.CurrentValue);
             age.CurrentValue = 38;
             Assert.True(age.IsModified);
+            Assert.Equal(38, ageByName.CurrentValue);
+            Assert.Equal(38, ageByMetadata.CurrentValue);
             Assert.Equal(38, age.CurrentValue);
             Assert.Equal(1, context.SaveChanges());
         }
@@ -711,7 +724,7 @@ public sealed class StateManagementTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRACKING-PROPERTY-VALUES-SET", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.CurrentValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.SetValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.TryGetValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.Clone", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.ToObject", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.Item", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.Property", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
+    [BehavioralCoverage("EF10-TRACKING-PROPERTY-VALUES-SET", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.CurrentValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.SetValues", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues System.Void SetValues(System.Object obj)", "System.Void SetValues(Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues propertyValues)", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.TryGetValue", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.Clone", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.ToObject", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues.Item", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues System.Object Item[System.String propertyName] get; set;", "Microsoft.EntityFrameworkCore.ChangeTracking.PropertyValues System.Object Item[Microsoft.EntityFrameworkCore.Metadata.IProperty property] get; set;", "Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry.Property", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
     public async Task PropertyValues_SetValuesAndSnapshotHelpersPreserveMappedValues()
     {
         var id = Guid.NewGuid();
@@ -723,12 +736,27 @@ public sealed class StateManagementTests
             var entry = update.Entry(person);
             var values = entry.CurrentValues;
             Assert.Equal(person.Name, values[nameof(Person.Name)]);
+            var ageProperty = entry.Metadata.FindProperty(nameof(Person.Age))!;
+            Assert.Equal(person.Age, values[ageProperty]);
 
-            values.SetValues(new Person { Id = id, Name = "Set through PropertyValues", Age = 56 });
+            values.SetValues((object)new Person
+            {
+                Id = id,
+                Name = person.Name,
+                Age = person.Age
+            });
+
+            values.SetValues(new Dictionary<string, object?>
+            {
+                [nameof(Person.Name)] = "Set through PropertyValues",
+                [nameof(Person.Age)] = 56
+            });
+            values[ageProperty] = 57;
+            values[nameof(Person.Age)] = 58;
 
             Assert.True(entry.Property(nameof(Person.Age)).IsModified);
             Assert.True(values.TryGetValue<int>(nameof(Person.Age), out var age));
-            Assert.Equal(56, age);
+            Assert.Equal(58, age);
             Assert.Equal("Set through PropertyValues", values.Clone().ToObject() is Person copy ? copy.Name : null);
             Assert.Equal(1, update.SaveChanges());
         }
@@ -737,7 +765,7 @@ public sealed class StateManagementTests
         var actual = await verify.People.AsNoTracking()
             .SingleAsync(item => item.Id == id, TestContext.Current.CancellationToken);
         Assert.Equal("Set through PropertyValues", actual.Name);
-        Assert.Equal(56, actual.Age);
+        Assert.Equal(58, actual.Age);
     }
 
     private static async Task SeedAsync(Guid id)

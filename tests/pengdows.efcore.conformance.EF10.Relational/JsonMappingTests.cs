@@ -57,7 +57,7 @@ public sealed class JsonMappingTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-JSON-EXECUTE-UPDATE-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder.ComplexProperty", "Microsoft.EntityFrameworkCore.RelationalComplexPropertyBuilderExtensions.ToJson", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync")]
+    [BehavioralCoverage("EF10-JSON-EXECUTE-UPDATE-ASYNC", "Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder ToJson(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder complexPropertyBuilder, System.String jsonColumnName = null)", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync")]
     public async Task ExecuteUpdateAsync_UpdatesNestedJsonProperty()
     {
         ProviderTestRuntime.RequireCapability("json-mapping");

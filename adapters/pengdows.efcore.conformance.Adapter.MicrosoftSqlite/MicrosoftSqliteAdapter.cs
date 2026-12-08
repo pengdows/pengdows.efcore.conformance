@@ -1,18 +1,19 @@
 using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using pengdows.efcore.conformance;
 
 namespace pengdows.efcore.conformance.Adapter.MicrosoftSqlite;
 
 /// <summary>Reference adapter using Microsoft's EF Core SQLite provider.</summary>
-public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IParameterizedCollectionModeAdapter, ICollationTestAdapter, IIndexMetadataAdapter
+public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IExternalConnectionAdapter, IParameterizedCollectionModeAdapter, ICollationTestAdapter, IIndexMetadataAdapter, IBatchSizeTestAdapter, IReverseEngineeringServicesAdapter
 {
     private static readonly ProviderCapabilities SupportedCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
             "relational", "foreign-key-cascade",
-            "transactions", "isolation-serializable",
+            "transactions", "isolation-serializable", "datetimeoffset-offset-roundtrip",
             "savepoints",
             "migrations",
             "filtered-indexes",
@@ -25,8 +26,7 @@ public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IParameteri
             "parameterized-collection-modes",
             "case-insensitive-collation",
             "migration-set-default",
-            "index-sort-metadata",
-            "least-greatest-functions"
+            "index-sort-metadata"
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
@@ -40,7 +40,9 @@ public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IParameteri
             "schemas",
             "database-collation-migration",
             "schema-qualified-functions",
-            "native-type-fidelity"
+            "native-type-fidelity",
+            "least-greatest-functions",
+            "idempotent-migration-scripts"
         });
 
     public string Name => "Microsoft EF Core SQLite";
@@ -52,6 +54,14 @@ public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IParameteri
     public ProviderCapabilities Capabilities => SupportedCapabilities;
 
     public void Configure(DbContextOptionsBuilder options, string connectionString) => options.UseSqlite(connectionString);
+
+    public void ConfigureBatchSize(DbContextOptionsBuilder options, string connectionString, int maximumBatchSize) =>
+        options.UseSqlite(connectionString, sqlite => sqlite.MaxBatchSize(maximumBatchSize));
+
+#pragma warning disable EF1001 // This adapter intentionally wires Microsoft's own provider design-time services for reference comparisons.
+    public void ConfigureReverseEngineeringServices(IServiceCollection services) =>
+        new Microsoft.EntityFrameworkCore.Sqlite.Design.Internal.SqliteDesignTimeServices().ConfigureDesignTimeServices(services);
+#pragma warning restore EF1001
 
     public void ConfigureParameterizedCollectionMode(
         DbContextOptionsBuilder options,
@@ -66,6 +76,9 @@ public sealed class MicrosoftSqliteAdapter : IAdoNetProviderAdapter, IParameteri
         context.Database.EnsureDeletedAsync(cancellationToken);
 
     public DbConnection CreateConnection(string connectionString) => new SqliteConnection(connectionString);
+
+    public void Configure(DbContextOptionsBuilder options, DbConnection connection) =>
+        options.UseSqlite(connection);
 
     public IReadOnlyList<IndexColumnMetadata> GetIndexColumns(DbConnection openConnection, string tableName, string indexName)
     {

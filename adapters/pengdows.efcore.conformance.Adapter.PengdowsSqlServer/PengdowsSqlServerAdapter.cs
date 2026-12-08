@@ -19,7 +19,7 @@ public sealed class PengdowsSqlServerAdapter : IAdoNetProviderAdapter, IParamete
             "migration-rename-index", "migration-check-constraint", "index-schema-metadata", "schema-comments",
             "migration-add-constraint-operations", "case-insensitive-collation", "migration-set-default",
             "index-sort-metadata", "sequences", "schemas", "database-collation-migration",
-            "schema-qualified-functions", "native-type-fidelity"
+            "schema-qualified-functions", "native-type-fidelity", "isolation-serializable", "datetimeoffset-offset-roundtrip", "idempotent-migration-scripts"
         },
         new HashSet<string>(StringComparer.Ordinal));
 

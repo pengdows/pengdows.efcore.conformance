@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace pengdows.efcore.conformance;
 
@@ -19,10 +20,28 @@ public interface IProviderAdapter
     ProviderCapabilities Capabilities { get; }
 }
 
+/// <summary>Allows a provider adapter to set a relational command batch limit for conformance probes.</summary>
+public interface IBatchSizeTestAdapter : IProviderAdapter
+{
+    void ConfigureBatchSize(DbContextOptionsBuilder options, string connectionString, int maximumBatchSize);
+}
+
+/// <summary>Registers provider design-time services for a black-box reverse-engineering probe.</summary>
+public interface IReverseEngineeringServicesAdapter : IProviderAdapter
+{
+    void ConfigureReverseEngineeringServices(IServiceCollection services);
+}
+
 /// <summary>Optional public ADO.NET connection access used only for database type discovery.</summary>
 public interface IAdoNetProviderAdapter : IProviderAdapter
 {
     DbConnection CreateConnection(string connectionString);
+}
+
+/// <summary>Configures an EF context to use a caller-created ADO.NET connection.</summary>
+public interface IExternalConnectionAdapter : IProviderAdapter
+{
+    void Configure(DbContextOptionsBuilder options, DbConnection connection);
 }
 
 /// <summary>Declares native column types the provider claims to map from the specified CLR types.</summary>
@@ -54,6 +73,26 @@ public interface IParameterizedCollectionModeAdapter : IProviderAdapter
         DbContextOptionsBuilder options,
         string connectionString,
         ParameterTranslationMode mode);
+}
+
+/// <summary>Applies provider-native DuckDB STRUCT mapping to an EF complex property.</summary>
+public interface IStructMappingTestAdapter : IProviderAdapter
+{
+    void ConfigureStructMapping(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder builder);
+    void ConfigureStructFieldName(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexTypePropertyBuilder<string> propertyBuilder);
+    void ConfigureNestedStructFieldName(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder propertyBuilder);
+    void ConfigureAutoIncrement(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<int> propertyBuilder);
+    void ConfigureScalarStructField<TProperty>(
+        Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> propertyBuilder,
+        string structColumnName,
+        string? fieldName,
+        params string[] nestedFieldNames);
+}
+
+/// <summary>Configures a primitive property to use a provider-native DuckDB LIST column.</summary>
+public interface IDuckDbListMappingTestAdapter : IProviderAdapter
+{
+    void ConfigureListMapping(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder propertyBuilder);
 }
 
 /// <summary>Names a database collation used by shared case-insensitive query scenarios.</summary>
@@ -125,7 +164,9 @@ public sealed record ProviderCapabilities(
         "schemas",
         "database-collation-migration",
         "schema-qualified-functions",
-        "native-type-fidelity"
+        "native-type-fidelity",
+        "idempotent-migration-scripts",
+        "datetimeoffset-offset-roundtrip"
     };
 
     public IReadOnlyList<string> UndeclaredFeatures => KnownFeatures
@@ -229,4 +270,8 @@ public sealed record ConformanceResult(
     ConformanceOutcome Outcome,
     string? Reason = null,
     string? ExceptionType = null,
-    ConformanceSeverity Severity = ConformanceSeverity.Hard);
+    ConformanceSeverity Severity = ConformanceSeverity.Hard)
+{
+    /// <summary>Elapsed time inside the test method, excluding test setup and teardown.</summary>
+    public double? TestMethodExecutionMilliseconds { get; init; }
+}

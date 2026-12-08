@@ -13,6 +13,48 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class TransactionTests
 {
     [Fact]
+    [CapabilityRequirement("transactions")]
+    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-SYNC",
+        "Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction UseTransaction(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.Data.Common.DbTransaction transaction)")]
+    public async Task UseTransaction_EnlistsExternalTransactionWithoutExplicitId()
+    {
+        ProviderTestRuntime.RequireCapability("transactions");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var initialize = ProviderTestRuntime.CreateContext())
+            await ProviderTestRuntime.InitializeAsync(initialize, cancellationToken);
+
+        await using var context = ProviderTestRuntime.CreateContext();
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        await using var external = context.Database.GetDbConnection().BeginTransaction();
+        using var wrapped = context.Database.UseTransaction(external);
+        Assert.NotNull(wrapped);
+        Assert.Same(external, wrapped.GetDbTransaction());
+        Assert.Same(wrapped, context.Database.CurrentTransaction);
+        wrapped.Rollback();
+    }
+
+    [Fact]
+    [CapabilityRequirement("transactions")]
+    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-ASYNC",
+        "System.Threading.Tasks.Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> UseTransactionAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.Data.Common.DbTransaction transaction, System.Threading.CancellationToken cancellationToken = null)")]
+    public async Task UseTransactionAsync_EnlistsExternalTransactionWithoutExplicitId()
+    {
+        ProviderTestRuntime.RequireCapability("transactions");
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using (var initialize = ProviderTestRuntime.CreateContext())
+            await ProviderTestRuntime.InitializeAsync(initialize, cancellationToken);
+
+        await using var context = ProviderTestRuntime.CreateContext();
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        await using var external = await context.Database.GetDbConnection().BeginTransactionAsync(cancellationToken);
+        await using var wrapped = await context.Database.UseTransactionAsync(external, cancellationToken);
+        Assert.NotNull(wrapped);
+        Assert.Same(external, wrapped.GetDbTransaction());
+        Assert.Same(wrapped, context.Database.CurrentTransaction);
+        await wrapped.RollbackAsync(cancellationToken);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-TRANSACTION-ROLLBACK-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.BeginTransactionAsync", "Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction.RollbackAsync", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
     public async Task TransactionRollback_DoesNotPersistSavedChanges()
     {
@@ -243,13 +285,14 @@ public sealed class TransactionTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-SYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.UseTransaction", "Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor.TransactionUsed", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection", "Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
+    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-SYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.UseTransaction", "Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction UseTransaction(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.Data.Common.DbTransaction transaction, System.Guid transactionId)", "Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor.TransactionUsed", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection", "Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
     public async Task UseTransaction_EnlistsContextInExternalTransactionSynchronously()
     {
         ProviderTestRuntime.RequireCapability("transactions");
         var id = Guid.NewGuid();
         var cancellationToken = TestContext.Current.CancellationToken;
         var interceptor = new RecordingExternalTransactionInterceptor();
+        var transactionId = Guid.NewGuid();
 
         await using (var initialize = ProviderTestRuntime.CreateContext())
         {
@@ -261,7 +304,7 @@ public sealed class TransactionTests
             await context.Database.OpenConnectionAsync(cancellationToken);
             var connection = context.Database.GetDbConnection();
             await using var externalTransaction = await connection.BeginTransactionAsync(cancellationToken);
-            using var efTransaction = context.Database.UseTransaction(externalTransaction);
+            using var efTransaction = context.Database.UseTransaction(externalTransaction, transactionId);
 
             Assert.NotNull(efTransaction);
             Assert.Same(externalTransaction, efTransaction.GetDbTransaction());
@@ -273,19 +316,21 @@ public sealed class TransactionTests
 
         Assert.Equal(1, interceptor.TransactionUsedCalls);
         Assert.Equal(0, interceptor.TransactionUsedAsyncCalls);
+        Assert.Equal(transactionId, interceptor.LastTransactionId);
 
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.False(await verify.People.AnyAsync(person => person.Id == id, cancellationToken));
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.UseTransactionAsync", "Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor.TransactionUsedAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection", "Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
+    [BehavioralCoverage("EF10-TRANSACTION-EXTERNAL-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.UseTransactionAsync", "System.Threading.Tasks.Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> UseTransactionAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.Data.Common.DbTransaction transaction, System.Guid transactionId, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor.TransactionUsedAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection", "Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync")]
     public async Task UseTransactionAsync_EnlistsContextInExternalTransactionAsynchronously()
     {
         ProviderTestRuntime.RequireCapability("transactions");
         var id = Guid.NewGuid();
         var cancellationToken = TestContext.Current.CancellationToken;
         var interceptor = new RecordingExternalTransactionInterceptor();
+        var transactionId = Guid.NewGuid();
 
         await using (var initialize = ProviderTestRuntime.CreateContext())
         {
@@ -297,7 +342,7 @@ public sealed class TransactionTests
             await context.Database.OpenConnectionAsync(cancellationToken);
             var connection = context.Database.GetDbConnection();
             await using var externalTransaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using var efTransaction = await context.Database.UseTransactionAsync(externalTransaction, cancellationToken);
+            await using var efTransaction = await context.Database.UseTransactionAsync(externalTransaction, transactionId, cancellationToken);
 
             Assert.NotNull(efTransaction);
             Assert.Same(externalTransaction, efTransaction.GetDbTransaction());
@@ -309,6 +354,7 @@ public sealed class TransactionTests
 
         Assert.Equal(0, interceptor.TransactionUsedCalls);
         Assert.Equal(1, interceptor.TransactionUsedAsyncCalls);
+        Assert.Equal(transactionId, interceptor.LastTransactionId);
 
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.False(await verify.People.AnyAsync(person => person.Id == id, cancellationToken));
@@ -381,9 +427,12 @@ public sealed class TransactionTests
 
         public int TransactionUsedAsyncCalls { get; private set; }
 
+        public Guid? LastTransactionId { get; private set; }
+
         public override DbTransaction TransactionUsed(DbConnection connection, TransactionEventData eventData, DbTransaction transaction)
         {
             TransactionUsedCalls++;
+            LastTransactionId = eventData.TransactionId;
             return transaction;
         }
 
@@ -394,6 +443,7 @@ public sealed class TransactionTests
             CancellationToken cancellationToken = default)
         {
             TransactionUsedAsyncCalls++;
+            LastTransactionId = eventData.TransactionId;
             return ValueTask.FromResult(transaction);
         }
     }

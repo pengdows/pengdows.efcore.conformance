@@ -9,6 +9,115 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class DbContextFactoryTests
 {
     [Fact]
+    [BehavioralCoverage("EF10-DBCONTEXT-DI-SYNC",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContextService, TContextImplementation>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime = Scoped, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContextImplementation : Microsoft.EntityFrameworkCore.DbContext, TContextService",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContextService, TContextImplementation>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContextService : class where TContextImplementation : Microsoft.EntityFrameworkCore.DbContext, TContextService",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContextService, TContextImplementation>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<System.IServiceProvider, Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime = Scoped, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContextImplementation : Microsoft.EntityFrameworkCore.DbContext, TContextService")]
+    public void AddDbContext_ServiceImplementationOverloadsResolveService()
+    {
+        var optionsServices = new ServiceCollection();
+        optionsServices.AddDbContext<IConformanceContext, ConformanceDbContext>(options =>
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString));
+        using (var provider = optionsServices.BuildServiceProvider())
+        using (var scope = provider.CreateScope())
+        {
+            Assert.IsType<ConformanceDbContext>(scope.ServiceProvider.GetRequiredService<IConformanceContext>());
+        }
+
+        var lifetimeServices = new ServiceCollection();
+        lifetimeServices.AddDbContext<IConformanceContext, ConformanceDbContext>(ServiceLifetime.Transient);
+        using (var provider = lifetimeServices.BuildServiceProvider())
+        using (var scope = provider.CreateScope())
+        {
+            Assert.NotSame(
+                scope.ServiceProvider.GetRequiredService<IConformanceContext>(),
+                scope.ServiceProvider.GetRequiredService<IConformanceContext>());
+        }
+
+        var callbackServices = new ServiceCollection();
+        callbackServices.AddDbContext<IConformanceContext, ConformanceDbContext>((serviceProvider, options) =>
+        {
+            Assert.NotNull(serviceProvider);
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        });
+        using var callbackProvider = callbackServices.BuildServiceProvider();
+        using var callbackScope = callbackProvider.CreateScope();
+        Assert.IsType<ConformanceDbContext>(callbackScope.ServiceProvider.GetRequiredService<IConformanceContext>());
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-DBCONTEXT-DI-SYNC",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContext>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime = Scoped, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContext : Microsoft.EntityFrameworkCore.DbContext",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContext>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContext : Microsoft.EntityFrameworkCore.DbContext",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContext<TContext>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<System.IServiceProvider, Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction, Microsoft.Extensions.DependencyInjection.ServiceLifetime contextLifetime = Scoped, Microsoft.Extensions.DependencyInjection.ServiceLifetime optionsLifetime = Scoped) where TContext : Microsoft.EntityFrameworkCore.DbContext")]
+    public void AddDbContext_OverloadsResolveContextsAndHonorLifetimes()
+    {
+        var configuredServices = new ServiceCollection();
+        configuredServices.AddDbContext<ConformanceDbContext>(options =>
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString));
+        using (var provider = configuredServices.BuildServiceProvider())
+        using (var scope = provider.CreateScope())
+        {
+            Assert.IsType<ConformanceDbContext>(scope.ServiceProvider.GetRequiredService<ConformanceDbContext>());
+        }
+
+        var lifetimeServices = new ServiceCollection();
+        lifetimeServices.AddDbContext<ConformanceDbContext>(ServiceLifetime.Transient);
+        using (var provider = lifetimeServices.BuildServiceProvider())
+        using (var scope = provider.CreateScope())
+        {
+            Assert.NotSame(
+                scope.ServiceProvider.GetRequiredService<ConformanceDbContext>(),
+                scope.ServiceProvider.GetRequiredService<ConformanceDbContext>());
+        }
+
+        var serviceProviderCallbackServices = new ServiceCollection();
+        serviceProviderCallbackServices.AddDbContext<ConformanceDbContext>((serviceProvider, options) =>
+        {
+            Assert.NotNull(serviceProvider);
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        });
+        using var callbackProvider = serviceProviderCallbackServices.BuildServiceProvider();
+        using var callbackScope = callbackProvider.CreateScope();
+        Assert.IsType<ConformanceDbContext>(callbackScope.ServiceProvider.GetRequiredService<ConformanceDbContext>());
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-DBCONTEXT-FACTORY-SYNC",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContextFactory<TContext>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Singleton) where TContext : Microsoft.EntityFrameworkCore.DbContext",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContextFactory<TContext>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<System.IServiceProvider, Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Singleton) where TContext : Microsoft.EntityFrameworkCore.DbContext",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContextFactory<TContext, TFactory>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction = null, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Singleton) where TContext : Microsoft.EntityFrameworkCore.DbContext where TFactory : Microsoft.EntityFrameworkCore.IDbContextFactory<TContext>",
+        "Microsoft.Extensions.DependencyInjection.IServiceCollection AddDbContextFactory<TContext, TFactory>(Microsoft.Extensions.DependencyInjection.IServiceCollection serviceCollection, System.Action<System.IServiceProvider, Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction, Microsoft.Extensions.DependencyInjection.ServiceLifetime lifetime = Singleton) where TContext : Microsoft.EntityFrameworkCore.DbContext where TFactory : Microsoft.EntityFrameworkCore.IDbContextFactory<TContext>")]
+    public void AddDbContextFactory_OverloadsResolveFactories()
+    {
+        var optionsServices = new ServiceCollection();
+        optionsServices.AddDbContextFactory<ConformanceDbContext>(options =>
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString), ServiceLifetime.Transient);
+        using (var provider = optionsServices.BuildServiceProvider())
+        {
+            Assert.NotSame(
+                provider.GetRequiredService<IDbContextFactory<ConformanceDbContext>>(),
+                provider.GetRequiredService<IDbContextFactory<ConformanceDbContext>>());
+        }
+
+        var serviceProviderServices = new ServiceCollection();
+        serviceProviderServices.AddDbContextFactory<ConformanceDbContext>((serviceProvider, options) =>
+        {
+            Assert.NotNull(serviceProvider);
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        });
+        using var serviceProvider = serviceProviderServices.BuildServiceProvider();
+        using var context = serviceProvider.GetRequiredService<IDbContextFactory<ConformanceDbContext>>().CreateDbContext();
+        Assert.NotNull(context.Model.FindEntityType(typeof(Person)));
+
+        var customFactoryServices = new ServiceCollection();
+        customFactoryServices.AddDbContextFactory<ConformanceDbContext, ConformanceContextFactory>(options =>
+            ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString));
+        using var customFactoryProvider = customFactoryServices.BuildServiceProvider();
+        Assert.IsType<ConformanceContextFactory>(customFactoryProvider.GetRequiredService<IDbContextFactory<ConformanceDbContext>>());
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-DBCONTEXT-DI-SYNC", "Microsoft.Extensions.DependencyInjection.EntityFrameworkServiceCollectionExtensions.AddDbContext")]
     public async Task AddDbContext_ResolvesConfiguredContextFromScope()
     {
@@ -118,4 +227,17 @@ public sealed class DbContextFactoryTests
         Name = $"{name} {Guid.NewGuid():N}",
         Age = 44
     };
+}
+
+internal interface IConformanceContext { }
+
+internal sealed class ConformanceContextFactory(DbContextOptions<ConformanceDbContext> options) : IDbContextFactory<ConformanceDbContext>
+{
+    public ConformanceDbContext CreateDbContext() => new(options);
+
+    public Task<ConformanceDbContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(CreateDbContext());
+    }
 }

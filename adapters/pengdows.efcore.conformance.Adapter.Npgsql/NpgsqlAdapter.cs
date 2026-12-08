@@ -144,6 +144,7 @@ public sealed class NpgsqlAdapter : IAdoNetProviderAdapter, INativeTypeMappingPr
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "datetimeoffset-offset-roundtrip",
             "database-collation-migration"
         });
 

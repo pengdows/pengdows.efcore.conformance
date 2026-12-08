@@ -493,4 +493,5 @@ public sealed class QueryTerminalOperatorTests
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         return (batch, people[0], people[1], people[2]);
     }
+
 }

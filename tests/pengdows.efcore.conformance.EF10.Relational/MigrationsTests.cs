@@ -1,6 +1,8 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using pengdows.efcore.conformance;
 using Xunit;
 
@@ -11,7 +13,299 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class MigrationsTests
 {
     [Fact]
-    [BehavioralCoverage("EF10-MIGRATIONS-APPLY-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetAppliedMigrationsAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.HasPendingModelChanges", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolatedAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQuery", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.InsertData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.UpdateData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DeleteData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.PrimaryKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.ForeignKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.UniqueConstraint", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.CheckConstraint", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction.Restrict", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute..ctor", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute.Id", "Microsoft.EntityFrameworkCore.Migrations.Migration.TargetModel", "Microsoft.EntityFrameworkCore.Migrations.Migration.UpOperations", "Microsoft.EntityFrameworkCore.Migrations.Migration.DownOperations")]
+    [BehavioralCoverage("EF10-MIGRATIONS-ADD-CONSTRAINTS-SYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddPrimaryKey",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddUniqueConstraint",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddForeignKey",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateIndex",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateSequence")]
+    public void MigrationBuilder_ColumnAndCompositeOverloadsProduceMatchingOperations()
+    {
+        var builder = new MigrationBuilder("Microsoft.EntityFrameworkCore.Sqlite");
+        builder.AddPrimaryKey("pk_single", "records", "id");
+        builder.AddPrimaryKey("pk_composite", "records", ["tenant", "id"]);
+        builder.AddUniqueConstraint("uq_single", "records", "code");
+        builder.AddUniqueConstraint("uq_composite", "records", ["tenant", "code"]);
+        builder.AddForeignKey("fk_single", "records", "parentid", "parents", principalColumn: "id");
+        builder.AddForeignKey("fk_composite", "records", ["tenant", "parentid"], "parents", principalColumns: ["tenant", "id"]);
+        builder.CreateIndex("ix_single", "records", "code", unique: true, filter: "code IS NOT NULL");
+        builder.CreateIndex("ix_composite", "records", ["tenant", "code"], descending: [false, true]);
+        builder.CreateSequence("sequence_default", startValue: 4, incrementBy: 3, cyclic: true);
+        builder.CreateSequence<long>("sequence_typed", startValue: 8, incrementBy: 2);
+
+        Assert.Collection(
+            builder.Operations,
+            operation => Assert.Equal(new[] { "id" }, Assert.IsType<AddPrimaryKeyOperation>(operation).Columns),
+            operation => Assert.Equal(new[] { "tenant", "id" }, Assert.IsType<AddPrimaryKeyOperation>(operation).Columns),
+            operation => Assert.Equal(new[] { "code" }, Assert.IsType<AddUniqueConstraintOperation>(operation).Columns),
+            operation => Assert.Equal(new[] { "tenant", "code" }, Assert.IsType<AddUniqueConstraintOperation>(operation).Columns),
+            operation => Assert.Equal(new[] { "parentid" }, Assert.IsType<AddForeignKeyOperation>(operation).Columns),
+            operation => Assert.Equal(new[] { "tenant", "parentid" }, Assert.IsType<AddForeignKeyOperation>(operation).Columns),
+            operation => Assert.True(Assert.IsType<CreateIndexOperation>(operation).IsUnique),
+            operation => Assert.Equal(new[] { false, true }, Assert.IsType<CreateIndexOperation>(operation).IsDescending),
+            operation => Assert.Equal(4L, Assert.IsType<CreateSequenceOperation>(operation).StartValue),
+            operation => Assert.Equal(typeof(long), Assert.IsType<CreateSequenceOperation>(operation).ClrType));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATIONS-ADD-CONSTRAINTS-SYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.InsertData",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DeleteData",
+        "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.UpdateData")]
+    public void MigrationBuilder_DataOverloadsPreserveScalarBatchAndMatrixValues()
+    {
+        var builder = new MigrationBuilder("Microsoft.EntityFrameworkCore.Sqlite");
+        builder.InsertData("records", "value", 1);
+        builder.InsertData("records", "value", "INTEGER", 2);
+        builder.InsertData("records", ["id", "value"], [3, "three"]);
+        builder.InsertData("records", ["id", "value"], ["INTEGER", "TEXT"], [4, "four"]);
+        builder.InsertData("records", "value", [5, 6]);
+        builder.InsertData("records", "value", "INTEGER", [7, 8]);
+        builder.InsertData("records", ["id", "value"], new object[,] { { 9, "nine" }, { 10, "ten" } });
+        builder.InsertData("records", ["id", "value"], ["INTEGER", "TEXT"], new object[,] { { 11, "eleven" } });
+
+        builder.DeleteData("records", "id", 1);
+        builder.DeleteData("records", "id", "INTEGER", 2);
+        builder.DeleteData("records", ["tenant", "id"], [3, 4]);
+        builder.DeleteData("records", ["tenant", "id"], ["INTEGER", "INTEGER"], [5, 6]);
+        builder.DeleteData("records", "id", [7, 8]);
+        builder.DeleteData("records", "id", "INTEGER", [9, 10]);
+        builder.DeleteData("records", ["tenant", "id"], new object[,] { { 11, 12 }, { 13, 14 } });
+        builder.DeleteData("records", ["tenant", "id"], ["INTEGER", "INTEGER"], new object[,] { { 15, 16 } });
+
+        builder.UpdateData("records", "id", 1, "value", 2);
+        builder.UpdateData("records", "id", 2, ["value", "label"], [3, "three"]);
+        builder.UpdateData("records", ["tenant", "id"], [3, 4], "value", 5);
+        builder.UpdateData("records", ["tenant", "id"], [5, 6], ["value", "label"], [7, "seven"]);
+        builder.UpdateData("records", ["tenant", "id"], ["INTEGER", "INTEGER"], [8, 9], ["value", "label"], ["INTEGER", "TEXT"], [10, "ten"]);
+        builder.UpdateData("records", "id", [11, 12], "value", [13, 14]);
+        builder.UpdateData("records", "id", [15, 16], ["value", "label"], new object[,] { { 17, "seventeen" }, { 18, "eighteen" } });
+        builder.UpdateData("records", ["tenant", "id"], new object[,] { { 19, 20 } }, "value", [21]);
+        builder.UpdateData("records", ["tenant", "id"], new object[,] { { 22, 23 } }, ["value", "label"], new object[,] { { 24, "twenty-four" } });
+        builder.UpdateData("records", ["tenant", "id"], ["INTEGER", "INTEGER"], new object[,] { { 25, 26 } }, ["value", "label"], ["INTEGER", "TEXT"], new object[,] { { 27, "twenty-seven" } });
+
+        Assert.Equal(26, builder.Operations.Count);
+        Assert.Equal(8, builder.Operations.OfType<InsertDataOperation>().Count());
+        Assert.Equal(8, builder.Operations.OfType<DeleteDataOperation>().Count());
+        Assert.Equal(10, builder.Operations.OfType<UpdateDataOperation>().Count());
+        Assert.Equal(new object[,] { { 9, "nine" }, { 10, "ten" } }, Assert.IsType<InsertDataOperation>(builder.Operations[6]).Values);
+        Assert.Equal(new object[,] { { 11, 12 }, { 13, 14 } }, Assert.IsType<DeleteDataOperation>(builder.Operations[14]).KeyValues);
+        Assert.Equal(new object[,] { { 27, "twenty-seven" } }, Assert.IsType<UpdateDataOperation>(builder.Operations[25]).Values);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATIONS-ADD-CONSTRAINTS-SYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.AddForeignKeyOperation> ForeignKey(System.String name, System.Linq.Expressions.Expression<System.Func<TColumns, System.Object>> column, System.String principalTable, System.String principalColumn = null, System.String principalSchema = null, Microsoft.EntityFrameworkCore.Migrations.ReferentialAction onUpdate = NoAction, Microsoft.EntityFrameworkCore.Migrations.ReferentialAction onDelete = NoAction)",
+        "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.OperationBuilder<Microsoft.EntityFrameworkCore.Migrations.Operations.AddForeignKeyOperation> ForeignKey(System.String name, System.Linq.Expressions.Expression<System.Func<TColumns, System.Object>> columns, System.String principalTable, System.String[] principalColumns, System.String principalSchema = null, Microsoft.EntityFrameworkCore.Migrations.ReferentialAction onUpdate = NoAction, Microsoft.EntityFrameworkCore.Migrations.ReferentialAction onDelete = NoAction)")]
+    public void CreateTableBuilder_ForeignKeyExpressionOverloadsCaptureColumnSets()
+    {
+        var builder = new MigrationBuilder("Microsoft.EntityFrameworkCore.Sqlite");
+        builder.CreateTable(
+            name: "children",
+            columns: table => new
+            {
+                TenantId = table.Column<int>(nullable: false),
+                ParentId = table.Column<int>(nullable: false)
+            },
+            constraints: table =>
+            {
+                table.ForeignKey("fk_parent", row => row.ParentId, "parents", "id");
+                table.ForeignKey("fk_tenant_parent", row => new { row.TenantId, row.ParentId }, "parents", ["tenant", "id"]);
+            });
+
+        var operation = Assert.IsType<CreateTableOperation>(Assert.Single(builder.Operations));
+        Assert.Equal(new[] { "ParentId" }, operation.ForeignKeys[0].Columns);
+        Assert.Equal(new[] { "TenantId", "ParentId" }, operation.ForeignKeys[1].Columns);
+        Assert.Equal(new[] { "tenant", "id" }, operation.ForeignKeys[1].PrincipalColumns);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATION-SCRIPT-APPLY-SYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.IMigrator.GenerateScript",
+        "System.Data.Common.DbCommand.ExecuteNonQuery")]
+    public void GeneratedMigrationScript_AppliesAndCreatesSchemaSynchronously()
+    {
+        ProviderTestRuntime.RequireCapability("migrations");
+        using var context = ProviderTestRuntime.CreateContext();
+        context.Database.EnsureDeleted();
+        context.Database.EnsureCreated();
+        var script = context.GetService<IMigrator>().GenerateScript(
+            Migration.InitialDatabase,
+            "20261029000101_EF10Probe");
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            connection.Open();
+        }
+
+        ExecuteSqlStatements(connection, script);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM ef10conformance_migrationprobe";
+        Assert.Equal(0L, Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(new[] { "20261029000101_EF10Probe" }, context.Database.GetAppliedMigrations());
+        context.Database.EnsureDeleted();
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATION-SCRIPT-APPLY-ASYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.IMigrator.GenerateScript",
+        "System.Data.Common.DbCommand.ExecuteNonQueryAsync")]
+    public async Task GeneratedMigrationScript_AppliesAndCreatesSchemaAsynchronously()
+    {
+        ProviderTestRuntime.RequireCapability("migrations");
+        await using var context = ProviderTestRuntime.CreateContext();
+        await context.Database.EnsureDeletedAsync(TestContext.Current.CancellationToken);
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var script = context.GetService<IMigrator>().GenerateScript(
+            Migration.InitialDatabase,
+            "20261029000101_EF10Probe");
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+        }
+
+        await ExecuteSqlStatementsAsync(connection, script, TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM ef10conformance_migrationprobe";
+        Assert.Equal(0L, Convert.ToInt64(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken), System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(new[] { "20261029000101_EF10Probe" }, await context.Database.GetAppliedMigrationsAsync(TestContext.Current.CancellationToken));
+        await context.Database.EnsureDeletedAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-SYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.IMigrator.GenerateScript",
+        "System.Data.Common.DbCommand.ExecuteNonQuery")]
+    public void IdempotentMigrationScript_MatchesDeclaredSupportSynchronously()
+    {
+        const string capability = "idempotent-migration-scripts";
+        using var context = ProviderTestRuntime.CreateContext();
+        var migrator = context.GetService<IMigrator>();
+        if (ProviderTestRuntime.Adapter.Capabilities.UnsupportedFeatures.Contains(capability))
+        {
+            Assert.Throws<NotSupportedException>(() => migrator.GenerateScript(
+                Migration.InitialDatabase,
+                "20261029000101_EF10Probe",
+                MigrationsSqlGenerationOptions.Idempotent));
+            return;
+        }
+
+        Assert.Contains(capability, ProviderTestRuntime.Adapter.Capabilities.SupportedFeatures);
+        context.Database.EnsureDeleted();
+        context.Database.EnsureCreated();
+        var script = migrator.GenerateScript(
+            Migration.InitialDatabase,
+            "20261029000101_EF10Probe",
+            MigrationsSqlGenerationOptions.Idempotent);
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+        ExecuteSqlStatements(connection, script);
+        ExecuteSqlStatements(connection, script);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM ef10conformance_migrationprobe";
+        Assert.Equal(0L, Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-ASYNC",
+        "Microsoft.EntityFrameworkCore.Migrations.IMigrator.GenerateScript",
+        "System.Data.Common.DbCommand.ExecuteNonQueryAsync")]
+    public async Task IdempotentMigrationScript_MatchesDeclaredSupportAsynchronously()
+    {
+        const string capability = "idempotent-migration-scripts";
+        await using var context = ProviderTestRuntime.CreateContext();
+        var migrator = context.GetService<IMigrator>();
+        if (ProviderTestRuntime.Adapter.Capabilities.UnsupportedFeatures.Contains(capability))
+        {
+            Assert.Throws<NotSupportedException>(() => migrator.GenerateScript(
+                Migration.InitialDatabase,
+                "20261029000101_EF10Probe",
+                MigrationsSqlGenerationOptions.Idempotent));
+            return;
+        }
+
+        Assert.Contains(capability, ProviderTestRuntime.Adapter.Capabilities.SupportedFeatures);
+        await context.Database.EnsureDeletedAsync(TestContext.Current.CancellationToken);
+        await context.Database.EnsureCreatedAsync(TestContext.Current.CancellationToken);
+        var script = migrator.GenerateScript(
+            Migration.InitialDatabase,
+            "20261029000101_EF10Probe",
+            MigrationsSqlGenerationOptions.Idempotent);
+        var connection = context.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await connection.OpenAsync(TestContext.Current.CancellationToken);
+        }
+
+        await ExecuteSqlStatementsAsync(connection, script, TestContext.Current.CancellationToken);
+        await ExecuteSqlStatementsAsync(connection, script, TestContext.Current.CancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM ef10conformance_migrationprobe";
+        Assert.Equal(0L, Convert.ToInt64(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken), System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private static void ExecuteSqlStatements(System.Data.Common.DbConnection connection, string script)
+    {
+        script = script.Replace("START TRANSACTION\n", "START TRANSACTION;\n", StringComparison.Ordinal)
+            .Replace("START TRANSACTION\r\n", "START TRANSACTION;\r\n", StringComparison.Ordinal);
+        foreach (var statement in SplitSqlStatements(script))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = statement;
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private static async Task ExecuteSqlStatementsAsync(
+        System.Data.Common.DbConnection connection,
+        string script,
+        CancellationToken cancellationToken)
+    {
+        script = script.Replace("START TRANSACTION\n", "START TRANSACTION;\n", StringComparison.Ordinal)
+            .Replace("START TRANSACTION\r\n", "START TRANSACTION;\r\n", StringComparison.Ordinal);
+        foreach (var statement in SplitSqlStatements(script))
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = statement;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+    }
+
+    private static IEnumerable<string> SplitSqlStatements(string script)
+    {
+        var statement = new System.Text.StringBuilder();
+        var blockDepth = 0;
+        foreach (var line in script.Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Equals("BEGIN", StringComparison.OrdinalIgnoreCase))
+            {
+                blockDepth++;
+            }
+
+            statement.AppendLine(line);
+            if (trimmed.Equals("END;", StringComparison.OrdinalIgnoreCase)
+                || trimmed.Equals("END", StringComparison.OrdinalIgnoreCase))
+            {
+                blockDepth--;
+            }
+
+            if (blockDepth == 0 && trimmed.EndsWith(';'))
+            {
+                yield return statement.ToString().Trim();
+                statement.Clear();
+            }
+        }
+
+        if (statement.Length > 0 && !string.IsNullOrWhiteSpace(statement.ToString()))
+        {
+            yield return statement.ToString().Trim();
+        }
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MIGRATIONS-APPLY-ASYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.MigrateAsync", "System.Threading.Tasks.Task MigrateAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String targetMigration, System.Threading.CancellationToken cancellationToken = null)", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetAppliedMigrationsAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrationsAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.HasPendingModelChanges", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolatedAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQuery", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.InsertData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.UpdateData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DeleteData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.PrimaryKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.ForeignKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.UniqueConstraint", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.CheckConstraint", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction.Restrict", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute..ctor", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute.Id", "Microsoft.EntityFrameworkCore.Migrations.Migration.TargetModel", "Microsoft.EntityFrameworkCore.Migrations.Migration.UpOperations", "Microsoft.EntityFrameworkCore.Migrations.Migration.DownOperations")]
     public async Task MigrateAsync_AppliesMigrationAndPersistsValues()
     {
         ProviderTestRuntime.RequireCapability("migrations");
@@ -115,7 +409,7 @@ public sealed class MigrationsTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-MIGRATIONS-APPLY-SYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.Migrate", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetAppliedMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.HasPendingModelChanges", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolated", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQuery", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.InsertData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.UpdateData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DeleteData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.PrimaryKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.ForeignKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.UniqueConstraint", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.CheckConstraint", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction.Restrict", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute..ctor", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute.Id", "Microsoft.EntityFrameworkCore.Migrations.Migration.TargetModel", "Microsoft.EntityFrameworkCore.Migrations.Migration.UpOperations", "Microsoft.EntityFrameworkCore.Migrations.Migration.DownOperations")]
+    [BehavioralCoverage("EF10-MIGRATIONS-APPLY-SYNC", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.Migrate", "System.Void Migrate(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade databaseFacade, System.String targetMigration)", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetAppliedMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetPendingMigrations", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.HasPendingModelChanges", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlInterpolated", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQuery", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.AddColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.InsertData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropIndex", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.UpdateData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DeleteData", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropColumn", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.CreateTable", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.PrimaryKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.ForeignKey", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.UniqueConstraint", "Microsoft.EntityFrameworkCore.Migrations.Operations.Builders.CreateTableBuilder`1.CheckConstraint", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction", "Microsoft.EntityFrameworkCore.Migrations.ReferentialAction.Restrict", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.DropTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.RenameTable", "Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder.Sql", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute..ctor", "Microsoft.EntityFrameworkCore.Migrations.MigrationAttribute.Id", "Microsoft.EntityFrameworkCore.Migrations.Migration.TargetModel", "Microsoft.EntityFrameworkCore.Migrations.Migration.UpOperations", "Microsoft.EntityFrameworkCore.Migrations.Migration.DownOperations")]
     public async Task Migrate_AppliesMigrationAndPersistsValuesSynchronously()
     {
         ProviderTestRuntime.RequireCapability("migrations");

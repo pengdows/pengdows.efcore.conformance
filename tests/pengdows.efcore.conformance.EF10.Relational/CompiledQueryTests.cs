@@ -8,7 +8,7 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class CompiledQueryTests
 {
     [Fact]
-    [BehavioralCoverage("EF10-COMPILED-QUERY-SYNC", "Microsoft.EntityFrameworkCore.EF.CompileQuery")]
+    [BehavioralCoverage("EF10-COMPILED-QUERY-SYNC", "Microsoft.EntityFrameworkCore.EF.CompileQuery", "System.Func<TContext, TParam1, TParam2, System.Collections.Generic.IEnumerable<TResult>> CompileQuery<TContext, TParam1, TParam2, TResult>(System.Linq.Expressions.Expression<System.Func<TContext, TParam1, TParam2, System.Linq.IQueryable<TResult>>> queryExpression) where TContext : Microsoft.EntityFrameworkCore.DbContext")]
     public async Task CompileQuery_ExecutesParameterizedQuerySynchronously()
     {
         var prefix = Guid.NewGuid().ToString("N");
@@ -27,7 +27,7 @@ public sealed class CompiledQueryTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-COMPILED-QUERY-ASYNC", "Microsoft.EntityFrameworkCore.EF.CompileAsyncQuery")]
+    [BehavioralCoverage("EF10-COMPILED-QUERY-ASYNC", "Microsoft.EntityFrameworkCore.EF.CompileAsyncQuery", "System.Func<TContext, TParam1, TParam2, System.Collections.Generic.IAsyncEnumerable<TResult>> CompileAsyncQuery<TContext, TParam1, TParam2, TResult>(System.Linq.Expressions.Expression<System.Func<TContext, TParam1, TParam2, System.Linq.IQueryable<TResult>>> queryExpression) where TContext : Microsoft.EntityFrameworkCore.DbContext")]
     public async Task CompileAsyncQuery_ExecutesParameterizedQueryAsynchronously()
     {
         var prefix = Guid.NewGuid().ToString("N");

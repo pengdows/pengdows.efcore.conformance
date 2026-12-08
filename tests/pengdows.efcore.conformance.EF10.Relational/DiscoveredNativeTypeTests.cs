@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq.Expressions;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using pengdows.efcore.conformance;
@@ -18,7 +19,7 @@ public sealed class DiscoveredNativeTypeTests
         get
         {
             var data = new TheoryData<int, string, string>();
-            foreach (var probe in ProviderTestRuntime.NativeTypeProbes)
+            foreach (var probe in RepresentativeMappings(ProviderTestRuntime.NativeTypeProbes))
             {
                 data.Add(probe.Index, probe.Mapping.DatabaseTypeName, probe.Mapping.ClrType.Name);
             }
@@ -37,7 +38,8 @@ public sealed class DiscoveredNativeTypeTests
         get
         {
             var data = new TheoryData<int, string, string>();
-            foreach (var probe in ProviderTestRuntime.NativeTypeProbes.Where(probe => IsEqualityApplicable(probe.Mapping)))
+            foreach (var probe in RepresentativeMappings(ProviderTestRuntime.NativeTypeProbes.Where(probe => IsEqualityApplicable(probe.Mapping)))
+                         .Where(probe => IsEqualityApplicable(probe.Mapping)))
             {
                 data.Add(probe.Index, probe.Mapping.DatabaseTypeName, probe.Mapping.ClrType.Name);
             }
@@ -56,8 +58,9 @@ public sealed class DiscoveredNativeTypeTests
         get
         {
             var data = new TheoryData<int, string, string, decimal>();
-            foreach (var probe in ProviderTestRuntime.NativeTypeProbes.Where(probe =>
+            foreach (var probe in RepresentativeMappings(ProviderTestRuntime.NativeTypeProbes.Where(probe =>
                          (Nullable.GetUnderlyingType(probe.Mapping.ClrType) ?? probe.Mapping.ClrType) == typeof(decimal)))
+                     )
             {
                 var values = probe.Mapping.DatabaseTypeName.Equals("money", StringComparison.OrdinalIgnoreCase)
                     ? new[] { 0m, 92233720368547758.07m, -92233720368547758.08m }
@@ -77,7 +80,7 @@ public sealed class DiscoveredNativeTypeTests
         }
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-ROUNDTRIP-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DiscoveredNativeType_RoundTripsAsynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -102,7 +105,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-ROUNDTRIP-SYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Single")]
     public async Task DiscoveredNativeType_RoundTripsSynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -127,7 +130,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DecimalBoundaryMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-DECIMAL-BOUNDARY-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DiscoveredNativeType_DecimalBoundaryValuesRoundTripAsynchronously(
@@ -158,7 +161,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DecimalBoundaryMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-DECIMAL-BOUNDARY-SYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Single")]
     public async Task DiscoveredNativeType_DecimalBoundaryValuesRoundTripSynchronously(
@@ -189,7 +192,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-UPDATE-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DiscoveredNativeType_UpdatesAndRoundTripsAsynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -222,7 +225,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-UPDATE-SYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Single")]
     public async Task DiscoveredNativeType_UpdatesAndRoundTripsSynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -255,7 +258,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, actual["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-NULL-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     public async Task DiscoveredNativeType_PreservesNullAsynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -279,7 +282,7 @@ public sealed class DiscoveredNativeTypeTests
         Assert.Null(actual["value"]);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(DiscoveredMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-NULL-SYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "System.Linq.Queryable.Single")]
     public async Task DiscoveredNativeType_PreservesNullSynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -303,7 +306,7 @@ public sealed class DiscoveredNativeTypeTests
         Assert.Null(actual["value"]);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(EqualityMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-PARAMETER-ASYNC", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync", "Microsoft.EntityFrameworkCore.EF.Property")]
     public async Task DiscoveredNativeType_QueriesByParameterizedValueAsynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -331,7 +334,7 @@ public sealed class DiscoveredNativeTypeTests
         AssertValueEqual(expected, row["value"], probe.Mapping);
     }
 
-    [Theory]
+    [Theory(DisableDiscoveryEnumeration = true)]
     [MemberData(nameof(EqualityMappings))]
     [BehavioralCoverage("EF10-NATIVE-TYPE-PARAMETER-SYNC", "System.Linq.Queryable.Single", "Microsoft.EntityFrameworkCore.EF.Property")]
     public async Task DiscoveredNativeType_QueriesByParameterizedValueSynchronously(int probeIndex, string databaseTypeName, string clrTypeName)
@@ -367,6 +370,14 @@ public sealed class DiscoveredNativeTypeTests
         Assert.Equal(clrTypeName, probe.Mapping.ClrType.Name);
         return probe;
     }
+
+    private static IEnumerable<NativeTypeProbeDefinition> RepresentativeMappings(
+        IEnumerable<NativeTypeProbeDefinition> probes) => probes
+        .GroupBy(probe => string.Join("\u001f",
+            probe.Mapping.ClrType.AssemblyQualifiedName,
+            probe.Mapping.StoreTypeName ?? string.Empty,
+            probe.Mapping.ProviderTypeId ?? string.Empty), StringComparer.OrdinalIgnoreCase)
+        .Select(group => group.OrderBy(probe => probe.Mapping.DatabaseTypeName, StringComparer.OrdinalIgnoreCase).First());
 
     private static Dictionary<string, object> CreateRow(Guid id, object value) => new()
     {
@@ -483,6 +494,10 @@ internal static class NativeTypeSampleFactory
         if (type == typeof(string) && mapping.DatabaseTypeName.Equals("xml", StringComparison.OrdinalIgnoreCase)) return "<v>1</v>";
 
         if (type == typeof(bool)) return true;
+        if (type == typeof(BigInteger)) return mapping.DatabaseTypeName.Equals("BIGNUM", StringComparison.OrdinalIgnoreCase)
+            ? BigInteger.One << 200
+            : BigInteger.One << 100;
+        if (type == typeof(string) && mapping.DatabaseTypeName.Contains("bit", StringComparison.OrdinalIgnoreCase)) return "101";
         if (type == typeof(ulong) && mapping.DatabaseTypeName.Equals("BIT", StringComparison.OrdinalIgnoreCase)) return 1ul;
         if (type == typeof(sbyte)) return sbyte.MinValue;
         if (type == typeof(byte)) return byte.MaxValue;
@@ -504,10 +519,12 @@ internal static class NativeTypeSampleFactory
         if (type == typeof(TimeOnly)) return new TimeOnly(13, 14, 15);
         if (type == typeof(DateTime)) return mapping.DatabaseTypeName.Equals("DATE", StringComparison.OrdinalIgnoreCase)
             ? new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified)
-            : mapping.DatabaseTypeName.Equals("timestamp with time zone", StringComparison.OrdinalIgnoreCase)
+            : mapping.DatabaseTypeName.Equals("timestamp with time zone", StringComparison.OrdinalIgnoreCase) ||
+              mapping.DatabaseTypeName.Equals("timestamptz", StringComparison.OrdinalIgnoreCase)
                 ? new DateTime(2024, 2, 29, 13, 14, 15, DateTimeKind.Utc)
                 : new DateTime(2024, 2, 29, 13, 14, 15, DateTimeKind.Unspecified);
-        if (type == typeof(DateTimeOffset)) return mapping.DatabaseTypeName.Equals("time with time zone", StringComparison.OrdinalIgnoreCase)
+        if (type == typeof(DateTimeOffset)) return mapping.DatabaseTypeName.Equals("time with time zone", StringComparison.OrdinalIgnoreCase) ||
+                                                       mapping.DatabaseTypeName.Equals("timetz", StringComparison.OrdinalIgnoreCase)
             ? new DateTimeOffset(1, 1, 1, 13, 14, 15, TimeSpan.Zero)
             : new DateTimeOffset(2024, 2, 29, 13, 14, 15, TimeSpan.Zero);
         if (type == typeof(IPAddress)) return IPAddress.Parse("192.0.2.1");
@@ -531,6 +548,12 @@ internal static class NativeTypeSampleFactory
         if (type == typeof(string) && mapping.DatabaseTypeName.Contains("json", StringComparison.OrdinalIgnoreCase)) return "{\"value\":2}";
         if (type == typeof(string) && mapping.DatabaseTypeName.Equals("xml", StringComparison.OrdinalIgnoreCase)) return "<v>2</v>";
         if (type == typeof(bool)) return false;
+        if (type == typeof(BigInteger)) return mapping.DatabaseTypeName.Equals("BIGNUM", StringComparison.OrdinalIgnoreCase)
+            ? -(BigInteger.One << 190)
+            : mapping.DatabaseTypeName.Equals("UHUGEINT", StringComparison.OrdinalIgnoreCase)
+                ? (BigInteger.One << 127) + 1
+                : -(BigInteger.One << 100);
+        if (type == typeof(string) && mapping.DatabaseTypeName.Contains("bit", StringComparison.OrdinalIgnoreCase)) return "011";
         if (type == typeof(ulong) && mapping.DatabaseTypeName.Equals("BIT", StringComparison.OrdinalIgnoreCase)) return 0ul;
         if (type == typeof(sbyte)) return sbyte.MaxValue;
         if (type == typeof(byte)) return (byte)0;
@@ -553,10 +576,12 @@ internal static class NativeTypeSampleFactory
         if (type == typeof(TimeOnly)) return new TimeOnly(9, 8, 7);
         if (type == typeof(DateTime)) return mapping.DatabaseTypeName.Equals("DATE", StringComparison.OrdinalIgnoreCase)
             ? new DateTime(2023, 1, 2, 0, 0, 0, DateTimeKind.Unspecified)
-            : mapping.DatabaseTypeName.Equals("timestamp with time zone", StringComparison.OrdinalIgnoreCase)
+            : mapping.DatabaseTypeName.Equals("timestamp with time zone", StringComparison.OrdinalIgnoreCase) ||
+              mapping.DatabaseTypeName.Equals("timestamptz", StringComparison.OrdinalIgnoreCase)
                 ? new DateTime(2023, 1, 2, 9, 8, 7, DateTimeKind.Utc)
                 : new DateTime(2023, 1, 2, 9, 8, 7, DateTimeKind.Unspecified);
-        if (type == typeof(DateTimeOffset)) return mapping.DatabaseTypeName.Equals("time with time zone", StringComparison.OrdinalIgnoreCase)
+        if (type == typeof(DateTimeOffset)) return mapping.DatabaseTypeName.Equals("time with time zone", StringComparison.OrdinalIgnoreCase) ||
+                                                       mapping.DatabaseTypeName.Equals("timetz", StringComparison.OrdinalIgnoreCase)
             ? new DateTimeOffset(1, 1, 1, 9, 8, 7, TimeSpan.Zero)
             : new DateTimeOffset(2023, 1, 2, 9, 8, 7, TimeSpan.Zero);
         if (type == typeof(IPAddress)) return IPAddress.Parse("2001:db8::1");

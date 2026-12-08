@@ -14,7 +14,7 @@ public sealed class WarningBehaviorTests
     private const string WarningName = nameof(CoreEventId.RowLimitingOperationWithoutOrderByWarning);
 
     [Fact]
-    [BehavioralCoverage("EF10-WARNING-BEHAVIOR-ASYNC", "Microsoft.EntityFrameworkCore.WarningBehavior", "Microsoft.EntityFrameworkCore.WarningBehavior.Log", "Microsoft.EntityFrameworkCore.WarningBehavior.Ignore", "Microsoft.EntityFrameworkCore.WarningBehavior.Throw", "Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.RowLimitingOperationWithoutOrderByWarning", "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder.ConfigureWarnings", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Default", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Ignore", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Throw")]
+    [BehavioralCoverage("EF10-WARNING-BEHAVIOR-ASYNC", "Microsoft.EntityFrameworkCore.WarningBehavior", "Microsoft.EntityFrameworkCore.WarningBehavior.Log", "Microsoft.EntityFrameworkCore.WarningBehavior.Ignore", "Microsoft.EntityFrameworkCore.WarningBehavior.Throw", "Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.RowLimitingOperationWithoutOrderByWarning", "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder.ConfigureWarnings", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Default", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log(System.ValueTuple<Microsoft.Extensions.Logging.EventId, Microsoft.Extensions.Logging.LogLevel>[] eventsAndLevels)", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Ignore", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Throw")]
     public async Task WarningBehavior_ControlsAsyncQueryWarningHandling()
     {
         await SeedAsync();
@@ -27,6 +27,16 @@ public sealed class WarningBehaviorTests
             _ = await logContext.People.Skip(1).ToListAsync(TestContext.Current.CancellationToken);
         }
         Assert.Contains(loggedMessages, message => message.Contains(WarningName, StringComparison.Ordinal));
+
+        var levelMessages = new List<string>();
+        await using (var levelContext = ProviderTestRuntime.CreateContext(options =>
+                         options.LogTo(levelMessages.Add)
+                             .ConfigureWarnings(warnings => warnings.Default(WarningBehavior.Ignore)
+                                 .Log((WarningId, LogLevel.Information)))))
+        {
+            _ = await levelContext.People.Skip(1).ToListAsync(TestContext.Current.CancellationToken);
+        }
+        Assert.Contains(levelMessages, message => message.Contains(WarningName, StringComparison.Ordinal));
 
         var ignoredMessages = new List<string>();
         await using (var ignoreContext = ProviderTestRuntime.CreateContext(options =>
@@ -44,7 +54,7 @@ public sealed class WarningBehaviorTests
     }
 
     [Fact]
-    [BehavioralCoverage("EF10-WARNING-BEHAVIOR-SYNC", "Microsoft.EntityFrameworkCore.WarningBehavior", "Microsoft.EntityFrameworkCore.WarningBehavior.Log", "Microsoft.EntityFrameworkCore.WarningBehavior.Ignore", "Microsoft.EntityFrameworkCore.WarningBehavior.Throw", "Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.RowLimitingOperationWithoutOrderByWarning", "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder.ConfigureWarnings", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Default", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Ignore", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Throw")]
+    [BehavioralCoverage("EF10-WARNING-BEHAVIOR-SYNC", "Microsoft.EntityFrameworkCore.WarningBehavior", "Microsoft.EntityFrameworkCore.WarningBehavior.Log", "Microsoft.EntityFrameworkCore.WarningBehavior.Ignore", "Microsoft.EntityFrameworkCore.WarningBehavior.Throw", "Microsoft.EntityFrameworkCore.Diagnostics.CoreEventId.RowLimitingOperationWithoutOrderByWarning", "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder.ConfigureWarnings", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Default", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Log(System.ValueTuple<Microsoft.Extensions.Logging.EventId, Microsoft.Extensions.Logging.LogLevel>[] eventsAndLevels)", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Ignore", "Microsoft.EntityFrameworkCore.Diagnostics.WarningsConfigurationBuilder.Throw")]
     public async Task WarningBehavior_ControlsSynchronousQueryWarningHandling()
     {
         await SeedAsync();
@@ -57,6 +67,16 @@ public sealed class WarningBehaviorTests
             _ = logContext.People.Skip(1).ToList();
         }
         Assert.Contains(loggedMessages, message => message.Contains(WarningName, StringComparison.Ordinal));
+
+        var levelMessages = new List<string>();
+        await using (var levelContext = ProviderTestRuntime.CreateContext(options =>
+                         options.LogTo(levelMessages.Add)
+                             .ConfigureWarnings(warnings => warnings.Default(WarningBehavior.Ignore)
+                                 .Log((WarningId, LogLevel.Information)))))
+        {
+            _ = levelContext.People.Skip(1).ToList();
+        }
+        Assert.Contains(levelMessages, message => message.Contains(WarningName, StringComparison.Ordinal));
 
         var ignoredMessages = new List<string>();
         await using (var ignoreContext = ProviderTestRuntime.CreateContext(options =>

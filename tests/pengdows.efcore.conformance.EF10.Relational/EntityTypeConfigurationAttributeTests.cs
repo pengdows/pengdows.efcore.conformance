@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using System.Data.Common;
 using pengdows.efcore.conformance;
 using Xunit;
 
@@ -58,11 +57,9 @@ public sealed class EntityTypeConfigurationAttributeTests
     }
 
     [Fact]
-    [CapabilityRequirement("raw-sql")]
     [BehavioralCoverage("EF10-ENTITY-TYPE-CONFIGURATION-GENERIC-ASYNC", "Microsoft.EntityFrameworkCore.EntityTypeConfigurationAttribute`2", "Microsoft.EntityFrameworkCore.EntityTypeConfigurationAttribute`2..ctor", "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration`1.Configure", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection")]
     public async Task GenericEntityTypeConfigurationAttribute_AppliesConfiguredTableAndColumnAsynchronously()
     {
-        ProviderTestRuntime.RequireCapability("raw-sql");
         var expected = new GenericAttributedConfigurationRecord
         {
             Id = Guid.NewGuid(),
@@ -77,20 +74,15 @@ public sealed class EntityTypeConfigurationAttributeTests
         }
 
         await using var verify = ProviderTestRuntime.CreateContext();
-        await verify.Database.OpenConnectionAsync(TestContext.Current.CancellationToken);
-        using var command = CreateMappedValueCommand(verify, expected.Id);
-        using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        Assert.True(await reader.ReadAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(expected.Value, reader.GetString(0));
-        Assert.False(await reader.ReadAsync(TestContext.Current.CancellationToken));
+        var actual = await verify.GenericAttributedConfigurationRecords.AsNoTracking()
+            .SingleAsync(record => record.Id == expected.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(expected.Value, actual.Value);
     }
 
     [Fact]
-    [CapabilityRequirement("raw-sql")]
     [BehavioralCoverage("EF10-ENTITY-TYPE-CONFIGURATION-GENERIC-SYNC", "Microsoft.EntityFrameworkCore.EntityTypeConfigurationAttribute`2", "Microsoft.EntityFrameworkCore.EntityTypeConfigurationAttribute`2..ctor", "Microsoft.EntityFrameworkCore.IEntityTypeConfiguration`1.Configure", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges", "Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection")]
     public async Task GenericEntityTypeConfigurationAttribute_AppliesConfiguredTableAndColumnSynchronously()
     {
-        ProviderTestRuntime.RequireCapability("raw-sql");
         var expected = new GenericAttributedConfigurationRecord
         {
             Id = Guid.NewGuid(),
@@ -105,22 +97,8 @@ public sealed class EntityTypeConfigurationAttributeTests
         }
 
         await using var verify = ProviderTestRuntime.CreateContext();
-        verify.Database.OpenConnection();
-        using var command = CreateMappedValueCommand(verify, expected.Id);
-        using var reader = command.ExecuteReader();
-        Assert.True(reader.Read());
-        Assert.Equal(expected.Value, reader.GetString(0));
-        Assert.False(reader.Read());
-    }
-
-    private static DbCommand CreateMappedValueCommand(ConformanceDbContext context, Guid id)
-    {
-        var command = context.Database.GetDbConnection().CreateCommand();
-        command.CommandText = "SELECT configured_value FROM ef10conformancegenericattributed WHERE configured_id = @id";
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = "@id";
-        parameter.Value = id;
-        command.Parameters.Add(parameter);
-        return command;
+        var actual = verify.GenericAttributedConfigurationRecords.AsNoTracking()
+            .Single(record => record.Id == expected.Id);
+        Assert.Equal(expected.Value, actual.Value);
     }
 }

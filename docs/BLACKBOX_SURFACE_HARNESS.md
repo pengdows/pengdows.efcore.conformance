@@ -38,32 +38,38 @@ Only the external surface a user of EF Core calls is in scope. Types in `.Intern
 service interfaces (for example `ITypeMappingSource`) are excluded, because testing them black-box would mean implementing or
 reaching into EF's internals. Each exclusion carries its reason in the case list.
 
-## Current verified state (2026-11-04)
+## Current verified state (2026-11-11)
 
-The runner has a per-case result classifier and runs the same relational test assembly against two SQLite providers and two DuckDB
-providers. The validation snapshot is `manifests/efcore-10-validation-2026-11-04.json`; the source inventory and ledger
-are `manifests/CONFORMANCE.md` and `manifests/implementation-ledger.json`.
+The SQLite and candidate DuckDB reports are under `/tmp/ef10-vlatest15-*`. The refreshed skuirrels reference report and combined gate are under `/tmp/ef10-next-duckdb-skuirrels-matrix` and `/tmp/ef10-followup-gate-four.json`; they are local run artifacts, not
+committed snapshots.
 
-| Provider | Cases | Pass | Fail | Unsupported | Skipped/inconclusive |
-|---|---:|---:|---:|---:|---:|
-| Microsoft EF Core SQLite 10.0.14 | 491 | 460 | 9 | 22 | 0 |
-| pengdows.efcore.adonet SQLite 1.0.0 | 491 | 465 | 4 | 22 | 0 |
-| DuckDB.EFCore 1.0.7 | 609 | 547 | 35 | 21 | 6 |
-| pengdows.efcore.adonet DuckDB 1.0.0 | 609 | 546 | 14 | 49 | 0 |
+| Provider | Cases | Pass | Fail | Unsupported | Errors | Skipped/inconclusive |
+|---|---:|---:|---:|---:|---:|---:|
+| Microsoft EF Core SQLite 10.0.14 | 608 | 578 | 5 | 24 | 0 | 1 |
+| pengdows.efcore.adonet SQLite 1.0.0 | 608 | 584 | 0 | 24 | 0 | 0 |
+| DuckDB.EFCore reference 1.0.7 | 1,186 | 911 | 216 | 42 | 0 | 17 |
+| pengdows ADO.NET DuckDB 1.0.0 | 1,186 | 1,024 | 104 | 51 | 0 | 7 |
 
-The SQLite comparison found 460 cases passing on both, zero candidate-only failures, four failures also present on the reference provider, and
-five reference-only failures. DuckDB's independently queried `duckdb_types()` catalog contributes 244 database types and 118 additional
-cases; its native-type mapping still has 100 catalog types without linked mapping probes and two failing native-type cases. DuckDB's
-public catalog verifies table and column comments, and `NOCASE` collation now runs as a test instead of being declared unsupported. The
-reference provider passes these cases; the candidate passes `NOCASE` but fails table and column comment persistence, which is now exposed
-as a provider failure. A public index catalog reader also removed three infrastructure errors in the candidate run.
+The gate accounts for 18,795 upstream API entries: 17,945 explicit exclusions and 850 applicable APIs. All applicable APIs have
+API-specific selectors; no overloads are unverified, no applicable API entries are uncovered, and all applicable API rows have provider
+outcomes. It links 405 API behavior contracts and attributes 570 test methods. Eleven of 22 broad behavior domains are complete and
+eleven remain partial. Both the report-classifier and defective-provider positive controls pass. Selector linkage establishes
+traceability; it does not establish full behavioral coverage.
 
-The contract gate has 18,795 upstream inventory entries. It excludes 17,959 entries with explicit dispositions. Of the remaining 836, 432 have API-specific selectors attached to executable test methods, while 417 overload entries remain unverified at
-signature level. An IL scan of attributed test methods links exact EF method tokens where those methods are directly called. The signature-specific checks now include persistence/context overloads, all four sync/async `LoadOptions` overloads for collection and reference navigation loading, and array plus `IEnumerable` overloads for `DbSet` range operations, generic and non-generic `ChangeTracker.Entries`, and both `ChangeTracker.TrackGraph` forms. These last focused checks pass on all four providers. A selector link is
-traceability evidence; the gate does not claim it proves every behavior or boundary of that member. All 22 broad behavior domains remain `COVERAGE_PARTIAL`; none is complete.
+The struct complex collection scenario is now a negative model-validation test for EF10's documented unsupported shape; a class-based
+JSON complex collection remains covered for metadata. Pengdows SQLite has zero failing cases. Microsoft SQLite findings include
+negative `ElementAt` semantics and `RightJoin`. SQLite `Least`/`Greatest` are declared unsupported.
+DuckDB findings include BigInteger and scalar alias mappings, decimal and temporal type fidelity, negative `ElementAtOrDefault`,
+`RightJoin`, and migration default-value behavior. These are provider findings, not missing API attribution.
 
-The suite is **incomplete**. The saved results contain provider failures, unsupported cases and skipped DuckDB cases. A complete
-positive-control/defective-provider exercise is also outstanding. The per-provider contract details are available by running:
+The DuckDB native type inventories have 83 candidate entries (58 pass, 13 fail, 11 unlinked) and 121 independent reference entries
+(63 pass, 36 fail, 22 unlinked). The newly covered `TIME_NS` mapping fails six round-trip/update/query cases and passes two parameter cases on both DuckDB implementations. Remaining unlinked entries are structured or pseudo types. The failed mappings include
+BigInteger, decimal aliases, temporal aliases, and scalar aliases.
+
+The migration suite now applies generated migration scripts synchronously and asynchronously across all four providers and checks
+schema and migration history. All four adapters declare idempotent script generation unsupported, and sync/async tests verify the
+declared refusal. Both classifier and defective-provider controls pass in the latest gate. The suite remains **incomplete** while the
+eleven partial behavior domains and provider findings are unresolved. The per-provider contract details are available by running:
 
 ```sh
 dotnet run --project src/pengdows.efcore.conformance.Runner -- --contract-gate \
@@ -83,14 +89,12 @@ collation/comment support are obtained through DuckDB's public catalog/API.
 
 ## Remaining work
 
-1. Add signature-specific tests and oracles for the 417 overloaded upstream API entries, and review the 432 API-specific selector links against their
-   assertions. Retain reviewed exclusions only where an API has no provider-observable contract.
-2. Finish every `PARTIAL`/`NOT_TESTED` behavior domain in the ledger, including configuration/DI, query families and overloads,
-   transaction/resource cleanup, migration behavior, and error paths.
-3. Reconcile all independently discovered database types against the supplied inventory and add schema, binding, null, boundary,
-   precision/scale/length, Unicode/binary/temporal, and lossless round-trip probes for every applicable type.
-4. Add controlled defective-provider fixtures that prove both detection and classification, then rerun the full framework suite and
-   all available provider runs after each coverage tranche.
+1. Close the partial domains `EF10-MODEL-01`, `MODEL-02`, `QUERY-01`, `QUERY-03`, `PERSIST-02`, `PERSIST-03`, `TX-01`, `MIG-01`,
+   `MIG-02`, `TYPE-01`, and `TYPE-02`, including remaining model, query, persistence, transaction, migration, and type boundaries.
+2. Review the 850 API-specific selector assertions against the intended overload, boundary, failure, and sync/async behavior.
+3. Reconcile the remaining 11 candidate and 22 reference unlinked native types; add probes or a reviewed rationale where no scalar
+   mapping is applicable.
+4. Triage provider failures, fix provider defects where in scope, and rerun the four suites and gate after each tranche.
 
 No item may be removed from the inventory because its implementation is difficult. Record a specific exclusion rationale only when the
 public API has no observable provider behavior.

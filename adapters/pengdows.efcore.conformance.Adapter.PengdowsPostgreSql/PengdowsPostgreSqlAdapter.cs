@@ -145,6 +145,7 @@ public sealed class PengdowsPostgreSqlAdapter : IAdoNetProviderAdapter, INativeT
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "datetimeoffset-offset-roundtrip",
             "database-collation-migration"
         });
 

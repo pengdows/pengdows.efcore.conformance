@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using pengdows.efcore.conformance;
 using Xunit;
 
@@ -14,6 +15,95 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 /// </summary>
 public sealed class BlackboxModelPropertyTests
 {
+    [Fact]
+    [BehavioralCoverage("EF10-MODEL-NAMED-COMPOSITE-INDEX",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder ToTable(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entityTypeBuilder, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.TableBuilder> buildAction)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder ToTable(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entityTypeBuilder, System.String name, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.TableBuilder> buildAction)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder ToTable(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entityTypeBuilder, System.String name, System.String schema, System.Action<Microsoft.EntityFrameworkCore.Metadata.Builders.TableBuilder> buildAction)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> ToTable<TEntity>(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entityTypeBuilder, System.String name, System.String schema) where TEntity : class")]
+    public void GenericAndNonGenericToTableOverloadsAppearInModelMetadata()
+    {
+        ProviderTestRuntime.RequireCapability("schemas");
+        var options = new DbContextOptionsBuilder<BlackboxModelContext>();
+        ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        using var context = new BlackboxModelContext(options.Options);
+        var row = context.Model.FindEntityType(typeof(BlackboxRow))!;
+        var child = context.Model.FindEntityType(typeof(BlackboxChild))!;
+        var parent = context.Model.FindEntityType(typeof(BlackboxParent))!;
+        var designModel = context.GetService<IDesignTimeModel>().Model;
+        parent = designModel.FindEntityType(typeof(BlackboxParent))!;
+        Assert.Equal("blackbox_rows_v2", row.GetTableName());
+        Assert.Equal("blackbox_audit", child.GetSchema());
+        Assert.Equal("blackbox_parent_audit", parent.GetTableName());
+        Assert.Equal("audit", parent.GetSchema());
+        Assert.Equal("Parent audit table", parent.GetComment());
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MODEL-NAMED-COMPOSITE-INDEX",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder HasPrecision(System.Int32 precision)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder HasPrecision(System.Int32 precision, System.Int32 scale)",
+        "Microsoft.EntityFrameworkCore.IndexAttribute .ctor(System.String propertyName, System.String[] additionalPropertyNames)",
+        "Microsoft.EntityFrameworkCore.IndexAttribute .ctor(System.String[] propertyNames)",
+        "Microsoft.EntityFrameworkCore.PrecisionAttribute .ctor(System.Int32 precision)",
+        "Microsoft.EntityFrameworkCore.PrecisionAttribute .ctor(System.Int32 precision, System.Int32 scale)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder HasIndex(System.String[] propertyNames)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> HasSentinel(TProperty sentinel)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> HasSentinel(System.Object sentinel)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> HasQueryFilter(System.Linq.Expressions.Expression<System.Func<TEntity, System.Boolean>> filter)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> HasQueryFilter(System.Linq.Expressions.LambdaExpression filter)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> HasQueryFilter(System.String filterKey, System.Linq.Expressions.LambdaExpression filter)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> HasQueryFilter(System.String filterKey, System.Linq.Expressions.Expression<System.Func<TEntity, System.Boolean>> filter)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder HasIndex(System.String[] propertyNames)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder HasDatabaseName(Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder indexBuilder, System.String name)",
+        "Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder HasFilter(Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder indexBuilder, System.String sql)",
+        "Microsoft.EntityFrameworkCore.RelationalIndexBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionIndexBuilder HasDatabaseName(Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionIndexBuilder indexBuilder, System.String name, System.Boolean fromDataAnnotation = false)",
+        "Microsoft.EntityFrameworkCore.RelationalIndexBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionIndexBuilder HasFilter(Microsoft.EntityFrameworkCore.Metadata.Builders.IConventionIndexBuilder indexBuilder, System.String sql, System.Boolean fromDataAnnotation = false)")]
+    public void PrecisionAndSentinelBuilderOverloadsAppearInPublicMetadata()
+    {
+        ProviderTestRuntime.RequireCapability("schemas");
+        var options = new DbContextOptionsBuilder<BlackboxModelContext>();
+        ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        using var context = new BlackboxModelContext(options.Options);
+        var entity = context.Model.FindEntityType(typeof(BlackboxRow))!;
+
+        Assert.Equal(3, entity.FindProperty(nameof(BlackboxRow.PrecisionValue))!.GetPrecision());
+        Assert.Equal(2, entity.FindProperty(nameof(BlackboxRow.PrecisionScaleValue))!.GetScale());
+        Assert.Equal(-1, entity.FindProperty(nameof(BlackboxRow.SentinelValue))!.Sentinel);
+        #pragma warning disable CS0618
+        var indexAttribute = new Microsoft.EntityFrameworkCore.IndexAttribute(
+            new[] { nameof(BlackboxRow.PrecisionValue), nameof(BlackboxRow.SentinelValue) });
+        #pragma warning restore CS0618
+        Assert.Equal(new[] { nameof(BlackboxRow.PrecisionValue), nameof(BlackboxRow.SentinelValue) }, indexAttribute.PropertyNames);
+        Assert.NotEmpty(entity.GetDeclaredQueryFilters());
+        Assert.NotEmpty(context.Model.FindEntityType(typeof(BlackboxParent))!.GetDeclaredQueryFilters());
+        Assert.Equal(2, context.Model.FindEntityType(typeof(BlackboxChild))!.GetDeclaredQueryFilters().Count());
+        Assert.Contains(entity.GetIndexes(), index => index.Properties.Select(property => property.Name)
+            .SequenceEqual([nameof(BlackboxRow.PrecisionValue), nameof(BlackboxRow.SentinelValue)]));
+        var filteredIndex = Assert.Single(entity.GetIndexes(), index => index.GetDatabaseName() == "ix_blackbox_filtered_precision");
+        Assert.Equal("precision_value > 0", filteredIndex.GetFilter());
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-MODEL-NAMED-COMPOSITE-INDEX", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder.HasIndex", "Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder.HasDatabaseName", "Microsoft.EntityFrameworkCore.Metadata.IIndex.Properties", "Microsoft.EntityFrameworkCore.Metadata.IIndex.GetDatabaseName", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder HasIndex(System.String[] propertyNames, System.String name)")]
+    public void Named_composite_index_overload_is_visible_in_model_behavior()
+    {
+        ProviderTestRuntime.RequireCapability("schemas");
+        var options = new DbContextOptionsBuilder<BlackboxModelContext>();
+        ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
+        using var context = new BlackboxModelContext(options.Options);
+        var index = Assert.Single(context.Model.FindEntityType(typeof(BlackboxChild))!.GetIndexes(),
+            candidate => candidate.GetDatabaseName() == "ix_blackbox_parent_quantity");
+
+        Assert.Equal(new[] { nameof(BlackboxChild.ParentId), nameof(BlackboxChild.Quantity) },
+            index.Properties.Select(property => property.Name));
+    }
+
+    [BehavioralCoverage("EF10-MODEL-NAMED-COMPOSITE-INDEX-CONFIGURATION", "Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder HasIndex(System.String[] propertyNames, System.String name)")]
+    private static Microsoft.EntityFrameworkCore.Metadata.Builders.IndexBuilder ConfigureNamedIndex(
+        Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder entity)
+        => entity.HasIndex(new[] { nameof(BlackboxChild.ParentId), nameof(BlackboxChild.Quantity) }, "ix_blackbox_parent_quantity");
+
     [Fact]
     public void Executes_live_model_property_cases_and_records_outcomes()
     {
@@ -192,10 +282,16 @@ public sealed class BlackboxModelPropertyTests
         }
     }
 
+    [Microsoft.EntityFrameworkCore.Index(nameof(Label), nameof(SentinelValue))]
     public sealed class BlackboxRow
     {
         public int Id { get; set; }
         public string Label { get; set; } = "";
+        [Microsoft.EntityFrameworkCore.Precision(3)]
+        public decimal PrecisionValue { get; set; }
+        [Microsoft.EntityFrameworkCore.Precision(5, 2)]
+        public decimal PrecisionScaleValue { get; set; }
+        public int SentinelValue { get; set; }
     }
 
     public sealed class BlackboxParent
@@ -224,20 +320,44 @@ public sealed class BlackboxModelPropertyTests
             modelBuilder.Entity<BlackboxRow>(e =>
             {
                 e.Property(r => r.Id).ValueGeneratedNever();
+                e.Property(r => r.PrecisionValue).HasPrecision(3);
+                e.Property(r => r.PrecisionScaleValue).HasPrecision(5, 2);
+                e.Property(r => r.SentinelValue).HasSentinel((object)(-1));
+                System.Linq.Expressions.LambdaExpression rowFilter = (BlackboxRow row) => row.Label != "filtered";
+                e.HasQueryFilter(rowFilter);
                 e.HasIndex(r => r.Label).HasDatabaseName("ix_blackbox_label");
+                e.HasIndex([nameof(BlackboxRow.PrecisionValue), nameof(BlackboxRow.SentinelValue)]);
+                e.HasIndex([nameof(BlackboxRow.PrecisionValue)])
+                    .HasDatabaseName("ix_blackbox_filtered_precision")
+                    .HasFilter("precision_value > 0");
                 e.ToTable(t => t.HasCheckConstraint("ck_blackbox_label", "label <> ''"));
+                e.ToTable("blackbox_rows_v2", table => table.HasComment("Row table"));
             });
             modelBuilder.Entity<BlackboxParent>(e =>
             {
                 e.Property(p => p.Id).ValueGeneratedNever();
                 e.HasAlternateKey(p => p.Code);
+                e.HasQueryFilter(parent => parent.Code != "filtered");
+                e.ToTable("blackbox_parent_audit", "audit", table => table.HasComment("Parent audit table"));
             });
             modelBuilder.Entity<BlackboxChild>(e =>
             {
                 e.Property(c => c.Id).ValueGeneratedNever();
                 e.HasOne(c => c.Parent).WithMany().HasForeignKey(c => c.ParentId);
-                e.HasIndex(c => c.Quantity);
+                e.HasQueryFilter("PositiveQuantity", child => child.Quantity >= 0);
+                System.Linq.Expressions.LambdaExpression namedFilter = (BlackboxChild child) => child.ParentId != -1;
+                e.HasQueryFilter("ParentIdIsValid", namedFilter);
+                ConfigureNamedIndex(e);
+                e.ToTable("blackbox_children", "blackbox_audit");
             });
+
+            modelBuilder.Entity(typeof(BlackboxRow)).ToTable(table => table.HasComment("Generic table mapping"));
+            modelBuilder.Entity(typeof(BlackboxRow)).ToTable("blackbox_rows_v2", "default");
+            modelBuilder.Entity(typeof(BlackboxChild)).ToTable("blackbox_children", "blackbox_audit", table => table.HasComment("Child audit table"));
+
+
         }
     }
+
+
 }

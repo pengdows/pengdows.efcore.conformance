@@ -8,25 +8,82 @@ using pengdows.efcore.conformance;
 namespace pengdows.efcore.conformance.Adapter.PengdowsDuckDb;
 
 /// <summary>Candidate adapter for the pengdows ADO.NET DuckDB EF provider.</summary>
-public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeMappingProfile, INativeTypeTableCleanupAdapter, IParameterizedCollectionModeAdapter, ICollationTestAdapter, ISchemaCommentMetadataAdapter, IIndexMetadataAdapter
+public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeMappingProfile, INativeTypeTableCleanupAdapter, IParameterizedCollectionModeAdapter, ICollationTestAdapter, ISchemaCommentMetadataAdapter, IIndexMetadataAdapter, IStructMappingTestAdapter, IDuckDbListMappingTestAdapter
 {
     private static readonly IReadOnlyList<NativeTypeMapping> DeclaredNativeTypes =
     [
         new("BOOLEAN", typeof(bool)),
+        new("bool", typeof(bool)),
         new("SMALLINT", typeof(short)),
+        new("int2", typeof(short)),
+        new("int16", typeof(short)),
+        new("short", typeof(short)),
         new("INTEGER", typeof(int)),
+        new("int", typeof(int)),
+        new("int32", typeof(int)),
+        new("integral", typeof(int)),
+        new("signed", typeof(int)),
+        new("int4", typeof(int)),
         new("BIGINT", typeof(long)),
+        new("int8", typeof(long)),
+        new("int64", typeof(long)),
+        new("long", typeof(long)),
+        new("TINYINT", typeof(sbyte)),
+        new("UTINYINT", typeof(byte)),
+        new("USMALLINT", typeof(ushort)),
+        new("UINTEGER", typeof(uint)),
+        new("UBIGINT", typeof(ulong)),
         new("REAL", typeof(float)),
+        new("FLOAT", typeof(float)),
+        new("float4", typeof(float)),
+        new("float8", typeof(double)),
         new("DOUBLE", typeof(double)),
         new("DECIMAL", typeof(decimal), "DECIMAL(38,4)"),
+        new("BIGNUM", typeof(System.Numerics.BigInteger)),
+        new("HUGEINT", typeof(System.Numerics.BigInteger)),
+        new("UHUGEINT", typeof(System.Numerics.BigInteger)),
+        new("int128", typeof(System.Numerics.BigInteger)),
+        new("uint128", typeof(System.Numerics.BigInteger)),
+        new("varint", typeof(System.Numerics.BigInteger)),
+        new("int1", typeof(sbyte)),
+        new("uint8", typeof(byte)),
+        new("uint16", typeof(ushort)),
+        new("uint32", typeof(uint)),
+        new("uint64", typeof(ulong)),
+        new("logical", typeof(bool)),
+        new("oid", typeof(long)),
         new("VARCHAR", typeof(string)),
+        new("JSON", typeof(string)),
+        new("BIT", typeof(string)),
+        new("bitstring", typeof(string)),
+        new("bpchar", typeof(string)),
+        new("char", typeof(string)),
+        new("dec", typeof(decimal)),
+        new("numeric", typeof(decimal)),
+        new("text", typeof(string)),
+        new("string", typeof(string)),
+        new("nvarchar", typeof(string)),
+        new("binary", typeof(byte[])),
         new("BLOB", typeof(byte[])),
+        new("bytea", typeof(byte[])),
+        new("varbinary", typeof(byte[])),
         new("DATE", typeof(DateOnly)),
         new("TIME", typeof(TimeOnly)),
+        new("TIME_NS", typeof(TimeOnly)),
         new("TIMESTAMP", typeof(DateTime)),
+        new("datetime", typeof(DateTime)),
+        new("TIMESTAMP_MS", typeof(DateTime)),
+        new("TIMESTAMP_NS", typeof(DateTime)),
+        new("TIMESTAMP_S", typeof(DateTime)),
+        new("timestamp_us", typeof(DateTime)),
+        new("TIMESTAMP WITH TIME ZONE", typeof(DateTime)),
+        new("timestamptz", typeof(DateTime)),
+        new("timetz", typeof(DateTimeOffset)),
         new("TIMESTAMP WITH TIME ZONE", typeof(DateTimeOffset)),
+        new("TIME WITH TIME ZONE", typeof(DateTimeOffset)),
         new("INTERVAL", typeof(TimeSpan)),
-        new("UUID", typeof(Guid))
+        new("UUID", typeof(Guid)),
+        new("guid", typeof(Guid))
     ];
 
     private static readonly ProviderCapabilities DeclaredCapabilities = new(
@@ -38,11 +95,12 @@ public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeM
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
-            "isolation-serializable", "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes", "json-mapping", "primitive-collections",
+            "isolation-serializable", "datetimeoffset-offset-roundtrip", "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes", "json-mapping", "primitive-collections",
             "least-greatest-functions", "migration-rename-index", "migration-check-constraint",
             "index-schema-metadata", "migration-add-constraint-operations",
             "migration-set-default", "index-sort-metadata", "sequences",
-            "schemas", "database-collation-migration", "schema-qualified-functions"
+            "schemas", "database-collation-migration", "schema-qualified-functions",
+            "idempotent-migration-scripts"
         });
 
     public string Name => "pengdows.efcore.adonet DuckDB";
@@ -50,6 +108,36 @@ public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeM
     public string Version => typeof(DuckDbDbContextOptionsBuilderExtensions).Assembly.GetName().Version?.ToString() ?? "unknown";
 
     public ProviderCapabilities Capabilities => DeclaredCapabilities;
+
+    public void ConfigureStructMapping(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder builder)
+    {
+        builder.UseStructMapping();
+    }
+
+    public void ConfigureStructFieldName(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexTypePropertyBuilder<string> propertyBuilder)
+        => propertyBuilder.HasStructFieldName("road");
+
+    public void ConfigureNestedStructFieldName(Microsoft.EntityFrameworkCore.Metadata.Builders.ComplexPropertyBuilder propertyBuilder)
+        => propertyBuilder.HasStructFieldName("extra");
+
+    public void ConfigureAutoIncrement(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<int> propertyBuilder)
+        => propertyBuilder.UseAutoIncrement();
+
+    public void ConfigureScalarStructField<TProperty>(
+        Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder<TProperty> propertyBuilder,
+        string structColumnName,
+        string? fieldName,
+        params string[] nestedFieldNames)
+    {
+        propertyBuilder.HasStructField(structColumnName, nestedFieldNames);
+        if (fieldName is not null)
+        {
+            propertyBuilder.HasStructFieldName(fieldName);
+        }
+    }
+
+    public void ConfigureListMapping(Microsoft.EntityFrameworkCore.Metadata.Builders.PropertyBuilder propertyBuilder)
+        => propertyBuilder.HasColumnType("INTEGER[]");
 
     public IReadOnlyList<NativeTypeMapping> NativeTypeMappings => DeclaredNativeTypes;
 

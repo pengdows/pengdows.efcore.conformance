@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using System.ComponentModel;
 using System.Data.Common;
 using pengdows.efcore.conformance;
@@ -246,9 +247,43 @@ internal static class ProviderTestRuntime
             : throw new InvalidOperationException($"Set {name} to run provider conformance tests.");
 }
 
-internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext> options) : DbContext(options)
+internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext> options) : DbContext(options), IConformanceContext
 {
     public DbSet<Person> People => Set<Person>();
+
+    public DbSet<AlternateKeyAccount> AlternateKeyAccounts => Set<AlternateKeyAccount>();
+
+    public DbSet<AlternateKeyInvoice> AlternateKeyInvoices => Set<AlternateKeyInvoice>();
+
+    public DbSet<ComputedMeasurement> ComputedMeasurements => Set<ComputedMeasurement>();
+
+    public DbSet<TaggedRow> TaggedRows => Set<TaggedRow>();
+
+    public DbSet<ViewPerson> ViewPeople => Set<ViewPerson>();
+
+    public DbSet<ActivePersonRow> ActivePeople => Set<ActivePersonRow>();
+
+    public DbSet<TemporaryParent> TemporaryParents => Set<TemporaryParent>();
+
+    public DbSet<TemporaryChild> TemporaryChildren => Set<TemporaryChild>();
+
+    public DbSet<StrategyRow> StrategyRows => Set<StrategyRow>();
+
+    public DbSet<ConventionRecord> ConventionRecords => Set<ConventionRecord>();
+
+    public DbSet<SqlQueryPersonRow> SqlQueryPeople => Set<SqlQueryPersonRow>();
+
+    public DbSet<M2MStudent> M2MStudents => Set<M2MStudent>();
+
+    public DbSet<M2MCourse> M2MCourses => Set<M2MCourse>();
+
+    public DbSet<SplitOrder> SplitOrders => Set<SplitOrder>();
+
+    public DbSet<TemporalProbe> TemporalProbes => Set<TemporalProbe>();
+
+    public DbSet<CompositeRegion> CompositeRegions => Set<CompositeRegion>();
+
+    public DbSet<CompositeStore> CompositeStores => Set<CompositeStore>();
 
     public DbSet<KeylessPersonRow> KeylessPeople => Set<KeylessPersonRow>();
 
@@ -279,6 +314,7 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
     public DbSet<TemporalTypesRecord> TemporalTypesRecords => Set<TemporalTypesRecord>();
 
     public DbSet<TphItem> TphItems => Set<TphItem>();
+    public DbSet<TphDefaultItem> TphDefaultItems => Set<TphDefaultItem>();
 
     public DbSet<TptItem> TptItems => Set<TptItem>();
 
@@ -320,14 +356,21 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
 
     public DbSet<IndexSortRecord> IndexSortRecords => Set<IndexSortRecord>();
 
-    [DbFunction("lower", IsBuiltIn = true, IsNullable = true)]
+    [DbFunction(Name = "lower", IsBuiltIn = true, IsNullable = true)]
     public static string? Lower(string? value) => throw new NotSupportedException("This method is intended for use in EF Core queries.");
 
-    [DbFunction("lower", Schema = "pg_catalog", IsBuiltIn = true, IsNullable = true)]
+    [DbFunction("lower", "pg_catalog", IsBuiltIn = true, IsNullable = true)]
     public static string? LowerInSchema(string? value) => throw new NotSupportedException("This method is intended for use in EF Core queries.");
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        FeatureSchema.ConfigureConventions(configurationBuilder);
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        FeatureSchema.Configure(modelBuilder);
         modelBuilder.SharedTypeEntity<Dictionary<string, object>>("EF10NamedPerson", entity =>
         {
             entity.ToTable("ef10conformance_namedpeople");
@@ -558,7 +601,69 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.Property(course => course.Title).HasColumnName("title").IsRequired().HasMaxLength(160);
             entity.HasMany(course => course.Learners)
                 .WithMany(learner => learner.Courses)
-                .UsingEntity(join => join.ToTable("ef10conformancecourselearners"));
+                .UsingEntity("ef10conformancecourselearners");
+            entity.HasMany(course => course.AlternateLearners)
+                .WithMany(learner => learner.AlternateCourses)
+                .UsingEntity(typeof(Dictionary<string, object>));
+            entity.HasMany(course => course.NamedLearners)
+                .WithMany(learner => learner.NamedCourses)
+                .UsingEntity("ef10conformancecoursenamedlearners", typeof(Dictionary<string, object>));
+            entity.HasMany(course => course.ConfiguredLearners)
+                .WithMany(learner => learner.ConfiguredCourses)
+                .UsingEntity(join => join.ToTable("ef10conformancecourseconfiguredlearners"));
+            entity.HasMany(course => course.TypedConfiguredLearners)
+                .WithMany(learner => learner.TypedConfiguredCourses)
+                .UsingEntity(typeof(Dictionary<string, object>), join => join.ToTable("ef10conformancecoursetypedconfiguredlearners"));
+            entity.HasMany(course => course.NamedConfiguredLearners)
+                .WithMany(learner => learner.NamedConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedconfiguredlearners", join => join.ToTable("ef10conformancecoursenamedconfiguredlearners"));
+            entity.HasMany(course => course.NamedTypedConfiguredLearners)
+                .WithMany(learner => learner.NamedTypedConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedtypedconfiguredlearners", typeof(Dictionary<string, object>), join => join.ToTable("ef10conformancecoursenamedtypedconfiguredlearners"));
+            entity.HasMany(course => course.RelationshipConfiguredLearners)
+                .WithMany(learner => learner.RelationshipConfiguredCourses)
+                .UsingEntity(
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"));
+            entity.HasMany(course => course.TypedRelationshipConfiguredLearners)
+                .WithMany(learner => learner.TypedRelationshipConfiguredCourses)
+                .UsingEntity(typeof(Dictionary<string, object>),
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"));
+            entity.HasMany(course => course.NamedRelationshipConfiguredLearners)
+                .WithMany(learner => learner.NamedRelationshipConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedrelationshipconfiguredlearners",
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"));
+            entity.HasMany(course => course.NamedTypedRelationshipConfiguredLearners)
+                .WithMany(learner => learner.NamedTypedRelationshipConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedtypedrelationshipconfiguredlearners", typeof(Dictionary<string, object>),
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"));
+            entity.HasMany(course => course.FullyConfiguredLearners)
+                .WithMany(learner => learner.FullyConfiguredCourses)
+                .UsingEntity(
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"),
+                    join => join.ToTable("ef10conformancecoursefullyconfiguredlearners"));
+            entity.HasMany(course => course.TypedFullyConfiguredLearners)
+                .WithMany(learner => learner.TypedFullyConfiguredCourses)
+                .UsingEntity(typeof(Dictionary<string, object>),
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"),
+                    join => join.ToTable("ef10conformancecoursetypedfullyconfiguredlearners"));
+            entity.HasMany(course => course.NamedFullyConfiguredLearners)
+                .WithMany(learner => learner.NamedFullyConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedfullyconfiguredlearners",
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"),
+                    join => join.ToTable("ef10conformancecoursenamedfullyconfiguredlearners"));
+            entity.HasMany(course => course.NamedTypedFullyConfiguredLearners)
+                .WithMany(learner => learner.NamedTypedFullyConfiguredCourses)
+                .UsingEntity("ef10conformancecoursenamedtypedfullyconfiguredlearners", typeof(Dictionary<string, object>),
+                    right => right.HasOne(typeof(Learner)).WithMany().HasForeignKey("LearnerId"),
+                    left => left.HasOne(typeof(Course)).WithMany().HasForeignKey("CourseId"),
+                    join => join.ToTable("ef10conformancecoursenamedtypedfullyconfiguredlearners"));
         });
         modelBuilder.Entity<Learner>(entity =>
         {
@@ -591,6 +696,35 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.Property(record => record.Id).HasColumnName("id");
             entity.Property(record => record.Amount).HasColumnName("amount").HasPrecision(18, 4);
             entity.Property(record => record.ConvertedAmount).HasColumnName("convertedamount").HasConversion<string>();
+            entity.Property(typeof(decimal), nameof(ScalarRecord.TypeConverterAmount)).HasConversion(typeof(DecimalToStringConverter));
+            entity.Property(typeof(decimal), nameof(ScalarRecord.InstanceConverterAmount)).HasConversion(new DecimalToStringConverter());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.ComparerConverterAmount)).HasConversion<DecimalToStringConverter>(new DecimalValueComparer());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.ProviderComparerConverterAmount)).HasConversion<DecimalToStringConverter>(new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.GenericComparerTypeAmount)).HasConversion<DecimalToStringConverter, DecimalValueComparer>();
+            entity.Property(typeof(decimal), nameof(ScalarRecord.GenericProviderComparerTypeAmount)).HasConversion<DecimalToStringConverter, DecimalValueComparer, StringValueComparer>();
+            entity.Property(typeof(decimal), nameof(ScalarRecord.RuntimeComparerTypesAmount)).HasConversion(typeof(DecimalToStringConverter), typeof(DecimalValueComparer));
+            entity.Property(typeof(decimal), nameof(ScalarRecord.RuntimeProviderComparerTypesAmount)).HasConversion(typeof(DecimalToStringConverter), typeof(DecimalValueComparer), typeof(StringValueComparer));
+            entity.Property(typeof(decimal), nameof(ScalarRecord.TypeComparerConverterAmount)).HasConversion(typeof(DecimalToStringConverter), new DecimalValueComparer());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.TypeProviderComparerConverterAmount)).HasConversion(typeof(DecimalToStringConverter), new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.InstanceComparerConverterAmount)).HasConversion(new DecimalToStringConverter(), new DecimalValueComparer());
+            entity.Property(typeof(decimal), nameof(ScalarRecord.InstanceProviderComparerConverterAmount)).HasConversion(new DecimalToStringConverter(), new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(record => record.TypedComparerConverterAmount).HasConversion(new DecimalToStringConverter(), new DecimalValueComparer());
+            entity.Property(record => record.TypedProviderComparerConverterAmount).HasConversion(new DecimalToStringConverter(), new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(record => record.TypedTypeComparerConverterAmount).HasConversion(typeof(DecimalToStringConverter), new DecimalValueComparer());
+            entity.Property(record => record.TypedTypeProviderComparerConverterAmount).HasConversion(typeof(DecimalToStringConverter), new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(record => record.TypedInstanceConverterAmount).HasConversion(new DecimalToStringConverter());
+            entity.Property(record => record.TypedGenericComparerAmount).HasConversion<DecimalToStringConverter>(new DecimalValueComparer());
+            entity.Property(record => record.TypedGenericProviderComparerAmount).HasConversion<DecimalToStringConverter>(new DecimalValueComparer(), new StringValueComparer());
+            entity.Property(record => record.TypedRuntimeComparerTypesAmount).HasConversion(typeof(DecimalToStringConverter), typeof(DecimalValueComparer));
+            entity.Property(record => record.TypedRuntimeProviderComparerTypesAmount).HasConversion(typeof(DecimalToStringConverter), typeof(DecimalValueComparer), typeof(StringValueComparer));
+            entity.Property(record => record.TypeConvertedAmount).HasConversion(typeof(string));
+            entity.Property(record => record.ExpressionConvertedAmount).HasConversion<string>(value => value.ToString(), value => decimal.Parse(value));
+            entity.Property(record => record.ConverterConvertedAmount).HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<decimal, string>(value => value.ToString(), value => decimal.Parse(value)));
+            entity.Property(typeof(decimal), nameof(ScalarRecord.NonGenericConvertedAmount)).HasConversion(new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<decimal, string>(value => value.ToString(), value => decimal.Parse(value)));
+            var decimalComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<decimal>((left, right) => left == right, value => value.GetHashCode(), value => value);
+            var stringComparer = new Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string>((left, right) => left == right, value => value.GetHashCode(), value => value);
+            entity.Property(record => record.ComparerConvertedAmount).HasConversion<string>(value => value.ToString(), value => decimal.Parse(value), decimalComparer);
+            entity.Property(record => record.ProviderComparerConvertedAmount).HasConversion<string>(value => value.ToString(), value => decimal.Parse(value), decimalComparer, stringComparer);
             entity.Property(record => record.Day).HasColumnName("day");
             entity.Property(record => record.Start).HasColumnName("start").HasPrecision(6);
             entity.Property(record => record.Enabled).HasColumnName("enabled");
@@ -649,9 +783,17 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.HasKey(item => item.Id);
             entity.Property(item => item.Id).HasColumnName("id");
             entity.Property(item => item.Name).HasColumnName("name").IsRequired();
-            entity.HasDiscriminator<string>("kind")
+            entity.HasDiscriminator("kind", typeof(string))
                 .HasValue<TphArticle>("article")
                 .HasValue<TphVideo>("video");
+        });
+        modelBuilder.Entity<TphDefaultItem>(entity =>
+        {
+            entity.ToTable("ef10conformance_tphdefault");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.Name).HasColumnName("name");
+            entity.HasDiscriminator();
         });
         modelBuilder.Entity<TptItem>(entity =>
         {
@@ -677,26 +819,37 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.ToTable("ef10conformancecomplex");
             entity.HasKey(record => record.Id);
             entity.Property(record => record.Id).HasColumnName("id");
-            entity.ComplexProperty(record => record.Address, address =>
+            entity.ComplexProperty(nameof(ComplexRecord.Address), address =>
             {
-                address.Property(value => value.Street).HasColumnName("address_street").IsRequired();
-                address.Property(value => value.City).HasColumnName("address_city").IsRequired();
+                address.Property(typeof(string), nameof(AddressInfo.Street)).HasColumnName("address_street").IsRequired();
+                address.Property(nameof(AddressInfo.City)).HasColumnName("address_city").IsRequired();
             });
-            entity.ComplexProperty(record => record.ComparisonAddress, address =>
+            entity.ComplexProperty<AddressInfo>(nameof(ComplexRecord.ComparisonAddress), address =>
             {
-                address.Property(value => value.Street).HasColumnName("comparison_address_street").IsRequired();
-                address.Property(value => value.City).HasColumnName("comparison_address_city").IsRequired();
+                address.Property(nameof(AddressInfo.Street)).HasColumnName("comparison_address_street").IsRequired();
+                address.Property(nameof(AddressInfo.City)).HasColumnName("comparison_address_city").IsRequired();
+                var details = address.ComplexProperty<AddressDetails>(nameof(AddressInfo.Details), "ComparisonAddressDetails");
+                details.Property(nameof(AddressDetails.Code)).HasColumnName("comparison_address_details_code");
+                var shipping = address.ComplexProperty(typeof(AddressDetails), nameof(AddressInfo.ShippingDetails));
+                shipping.Property(nameof(AddressDetails.Code)).HasColumnName("comparison_shipping_code");
             });
+            entity.ComplexProperty(nameof(ComplexRecord.Address)).ComplexProperty(nameof(AddressInfo.Details))
+                .Property(nameof(AddressDetails.Code)).HasColumnName("address_details_code");
+            var addressShipping = entity.ComplexProperty(nameof(ComplexRecord.Address))
+                .ComplexProperty<AddressDetails>(nameof(AddressInfo.ShippingDetails));
+            addressShipping.Property<string>(nameof(AddressDetails.Code)).HasColumnName("address_shipping_code");
         });
         modelBuilder.Entity<OptionalComplexRecord>(entity =>
         {
             entity.ToTable("ef10conformanceoptionalcomplex");
             entity.HasKey(record => record.Id);
             entity.Property(record => record.Id).HasColumnName("id");
-            entity.ComplexProperty(record => record.BillingAddress, address =>
+            entity.ComplexProperty(typeof(AddressInfo), nameof(OptionalComplexRecord.BillingAddress), "BillingAddressComplexType", address =>
             {
-                address.Property(value => value.Street).HasColumnName("billing_street").IsRequired();
-                address.Property(value => value.City).HasColumnName("billing_city");
+                address.Property(nameof(AddressInfo.Street)).HasColumnName("billing_street").IsRequired();
+                address.Property(nameof(AddressInfo.City)).HasColumnName("billing_city");
+                var shipping = address.ComplexProperty(typeof(AddressDetails), nameof(AddressInfo.ShippingDetails), "BillingShippingDetails");
+                shipping.Property(nameof(AddressDetails.Code)).HasColumnName("billing_shipping_code");
             });
         });
         modelBuilder.Entity<StructComplexRecord>(entity =>
@@ -704,10 +857,10 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.ToTable("ef10conformancestructcomplex");
             entity.HasKey(record => record.Id);
             entity.Property(record => record.Id).HasColumnName("id");
-            entity.ComplexProperty(record => record.Address, address =>
+            entity.ComplexProperty<AddressValue>(nameof(StructComplexRecord.Address), "StructAddress", address =>
             {
-                address.Property(value => value.Street).HasColumnName("street").IsRequired();
-                address.Property(value => value.City).HasColumnName("city").IsRequired();
+                address.Property(nameof(AddressValue.Street)).HasColumnName("street").IsRequired();
+                address.Property(nameof(AddressValue.City)).HasColumnName("city").IsRequired();
             });
         });
         modelBuilder.Entity<OwnedAttributeRecord>(entity =>
@@ -715,6 +868,57 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.ToTable("ef10conformance_ownedattribute");
             entity.HasKey(record => record.Id);
             entity.Property(record => record.Id).HasColumnName("id");
+            var ownedValue = entity.OwnsOne(typeof(OwnedAttributeValue), nameof(OwnedAttributeRecord.Value));
+            ownedValue.Property(nameof(OwnedAttributeValue.Label)).HasColumnName("label").IsRequired();
+            ownedValue.Property(nameof(OwnedAttributeValue.Rank)).HasColumnName("rank");
+            var ownedDetails = ownedValue.OwnsOne(typeof(OwnedAttributeDetails), nameof(OwnedAttributeValue.Details));
+            ownedDetails.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("details_code").IsRequired();
+            ownedDetails.ToTable("ef10conformance_ownedattribute_details");
+            var jsonOwned = entity.OwnsOne(record => record.JsonValue);
+            jsonOwned.ToJson("json_value");
+            jsonOwned.Property(value => value.Label);
+            var genericJsonOwned = entity.OwnsOne(record => record.GenericJsonValue);
+            genericJsonOwned.ToJson();
+            var nonGenericNamedJsonOwned = entity.OwnsOne(typeof(OwnedAttributeValue), nameof(OwnedAttributeRecord.NamedJsonValue));
+            nonGenericNamedJsonOwned.ToJson("named_json_value");
+            var genericOwned = entity.OwnsOne(record => record.GenericValue);
+            genericOwned.ToTable("ef10conformance_ownedattribute_generic");
+            genericOwned.Property(value => value.Label).HasColumnName("label");
+            var genericActionOwned = entity.OwnsOne(record => record.GenericActionValue);
+            genericActionOwned.ToTable("ef10conformance_ownedattribute_genericaction", table => table.HasComment("Owned value table"));
+            genericActionOwned.Property(value => value.Label).HasColumnName("label");
+            var schemaOwned = entity.OwnsOne(record => record.SchemaValue);
+            if (ProviderTestRuntime.Adapter.Capabilities.Supports("schemas"))
+            {
+                schemaOwned.ToTable("ef10conformance_ownedattribute_schema", "owned");
+            }
+            else
+            {
+                schemaOwned.ToTable("ef10conformance_ownedattribute_schema");
+            }
+            schemaOwned.Property(value => value.Label).HasColumnName("label");
+            var schemaActionOwned = entity.OwnsOne(record => record.SchemaActionValue);
+            if (ProviderTestRuntime.Adapter.Capabilities.Supports("schemas"))
+            {
+                schemaActionOwned.ToTable("ef10conformance_ownedattribute_schemaaction", "owned", table => table.HasComment("Owned value table"));
+            }
+            else
+            {
+                schemaActionOwned.ToTable("ef10conformance_ownedattribute_schemaaction", table => table.HasComment("Owned value table"));
+            }
+            schemaActionOwned.Property(value => value.Label).HasColumnName("label");
+            var audit = ownedValue.OwnsOne("OwnedAuditDetails", nameof(OwnedAttributeValue.Audit));
+            audit.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("audit_code");
+            audit.ToTable(table => table.HasComment("Owned value table"));
+            ownedValue.OwnsOne("OwnedReviewDetails", typeof(OwnedAttributeDetails), nameof(OwnedAttributeValue.Review))
+                .Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("review_code");
+            ownedValue.OwnsOne("OwnedSettingsDetails", nameof(OwnedAttributeValue.Settings), details =>
+                details.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("settings_code"));
+            ownedValue.OwnsOne(typeof(OwnedAttributeDetails), nameof(OwnedAttributeValue.Notes), details =>
+                details.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("notes_code"));
+            ownedValue.OwnsOne("OwnedArchiveDetails", typeof(OwnedAttributeDetails), nameof(OwnedAttributeValue.Archive), details =>
+                details.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("archive_code"));
+            ownedValue.ToTable("ef10conformance_ownedattribute_values", table => table.HasComment("Owned value table"));
         });
         modelBuilder.Entity<BackingFieldRecord>(entity =>
         {
@@ -816,12 +1020,48 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             entity.HasKey(record => record.Id);
             entity.Property(record => record.Id).HasColumnName("id");
             entity.Property(record => record.RetryCount).HasColumnName("retry_count").HasDefaultValue(3);
-            entity.Property(record => record.Enabled).HasColumnName("enabled").HasDefaultValue(true).HasSentinel(false);
+            entity.Property(record => record.Enabled).HasColumnName("enabled").HasSentinel(false);
+            entity.Property(nameof(DefaultValueRecord.Enabled)).HasDefaultValue((object)true);
             entity.Property(record => record.Label).HasColumnName("label").HasMaxLength(160).HasDefaultValue("database default");
         });
         modelBuilder.Entity<AttributeConfiguredRecord>();
     }
 
+}
+
+internal sealed class ConventionBuilderProbeContext : DbContext
+{
+    public ConventionBuilderProbeContext(DbContextOptions options) : base(options) { }
+    public DbSet<ConventionBuilderProbe> Rows => Set<ConventionBuilderProbe>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var entity = modelBuilder.Entity<ConventionBuilderProbe>();
+        entity.ToTable("ef10conformance_conventionprobe", "probe");
+        entity.Property(row => row.Id);
+        var label = entity.Property(row => row.Label);
+        label.HasDefaultValue("label default");
+        label.HasComment("Fluent label comment");
+        var conventionProperty = ((IInfrastructure<IConventionPropertyBuilder>)label).Instance;
+        conventionProperty.HasComment("Convention label comment", fromDataAnnotation: true);
+        conventionProperty.HasDefaultValue("convention label default", fromDataAnnotation: true);
+        conventionProperty.HasColumnName("label_name", fromDataAnnotation: true);
+        var storeObject = StoreObjectIdentifier.Table("ef10conformance_conventionprobe", "probe");
+        conventionProperty.HasColumnName("label_name", storeObject, fromDataAnnotation: true);
+        ((IInfrastructure<IConventionEntityTypeBuilder>)entity).Instance.ToTable("ef10conformance_conventionprobe", "probe", fromDataAnnotation: true);
+        var index = entity.HasIndex(row => row.Label);
+        index.HasDatabaseName("ix_convention_label");
+        index.HasFilter("label_name <> ''");
+        var conventionIndex = ((IInfrastructure<IConventionIndexBuilder>)index).Instance;
+        conventionIndex.HasDatabaseName("ix_convention_label", fromDataAnnotation: true);
+        conventionIndex.HasFilter("label_name IS NOT NULL", fromDataAnnotation: true);
+    }
+}
+
+internal sealed class ConventionBuilderProbe
+{
+    public int Id { get; set; }
+    public string Label { get; set; } = string.Empty;
 }
 
 internal interface INativeTypeModelContext
@@ -996,6 +1236,34 @@ internal sealed class Course
     public string Title { get; set; } = string.Empty;
 
     public ICollection<Learner> Learners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> AlternateLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> ConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> TypedConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedTypedConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> RelationshipConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> TypedRelationshipConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedRelationshipConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedTypedRelationshipConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> FullyConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> TypedFullyConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedFullyConfiguredLearners { get; set; } = new List<Learner>();
+
+    public ICollection<Learner> NamedTypedFullyConfiguredLearners { get; set; } = new List<Learner>();
 }
 
 internal sealed class Learner
@@ -1005,6 +1273,34 @@ internal sealed class Learner
     public string Name { get; set; } = string.Empty;
 
     public ICollection<Course> Courses { get; set; } = new List<Course>();
+
+    public ICollection<Course> AlternateCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> ConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> TypedConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedTypedConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> RelationshipConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> TypedRelationshipConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedRelationshipConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedTypedRelationshipConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> FullyConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> TypedFullyConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedFullyConfiguredCourses { get; set; } = new List<Course>();
+
+    public ICollection<Course> NamedTypedFullyConfiguredCourses { get; set; } = new List<Course>();
 }
 
 internal sealed class Post
@@ -1216,6 +1512,60 @@ internal sealed class ScalarRecord
 
     public decimal ConvertedAmount { get; set; }
 
+    public decimal TypeConverterAmount { get; set; }
+
+    public decimal InstanceConverterAmount { get; set; }
+
+    public decimal ComparerConverterAmount { get; set; }
+
+    public decimal ProviderComparerConverterAmount { get; set; }
+
+    public decimal TypeComparerConverterAmount { get; set; }
+
+    public decimal TypeProviderComparerConverterAmount { get; set; }
+
+    public decimal InstanceComparerConverterAmount { get; set; }
+
+    public decimal InstanceProviderComparerConverterAmount { get; set; }
+
+    public decimal TypedComparerConverterAmount { get; set; }
+
+    public decimal TypedProviderComparerConverterAmount { get; set; }
+
+    public decimal TypedTypeComparerConverterAmount { get; set; }
+
+    public decimal TypedTypeProviderComparerConverterAmount { get; set; }
+
+    public decimal GenericComparerTypeAmount { get; set; }
+
+    public decimal GenericProviderComparerTypeAmount { get; set; }
+
+    public decimal RuntimeComparerTypesAmount { get; set; }
+
+    public decimal RuntimeProviderComparerTypesAmount { get; set; }
+
+    public decimal TypedInstanceConverterAmount { get; set; }
+
+    public decimal TypedGenericComparerAmount { get; set; }
+
+    public decimal TypedGenericProviderComparerAmount { get; set; }
+
+    public decimal TypedRuntimeComparerTypesAmount { get; set; }
+
+    public decimal TypedRuntimeProviderComparerTypesAmount { get; set; }
+
+    public decimal TypeConvertedAmount { get; set; }
+
+    public decimal ExpressionConvertedAmount { get; set; }
+
+    public decimal ConverterConvertedAmount { get; set; }
+
+    public decimal NonGenericConvertedAmount { get; set; }
+
+    public decimal ComparerConvertedAmount { get; set; }
+
+    public decimal ProviderComparerConvertedAmount { get; set; }
+
     public DateOnly Day { get; set; }
 
     public TimeOnly Start { get; set; }
@@ -1225,6 +1575,30 @@ internal sealed class ScalarRecord
     public byte[] Payload { get; set; } = [];
 
     public TestMood Mood { get; set; }
+}
+
+internal sealed class DecimalToStringConverter : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<decimal, string>
+{
+    public DecimalToStringConverter()
+        : base(value => value.ToString(), value => decimal.Parse(value))
+    {
+    }
+}
+
+internal sealed class DecimalValueComparer : Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<decimal>
+{
+    public DecimalValueComparer()
+        : base((left, right) => left == right, value => value.GetHashCode(), value => value)
+    {
+    }
+}
+
+internal sealed class StringValueComparer : Microsoft.EntityFrameworkCore.ChangeTracking.ValueComparer<string>
+{
+    public StringValueComparer()
+        : base((left, right) => left == right, value => value.GetHashCode(), value => value)
+    {
+    }
 }
 
 internal sealed class NullableScalarRecord
@@ -1301,6 +1675,12 @@ internal abstract class TphItem
 {
     public Guid Id { get; set; }
 
+    public string Name { get; set; } = string.Empty;
+}
+
+internal sealed class TphDefaultItem
+{
+    public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
 }
 
@@ -1416,14 +1796,38 @@ internal sealed class OwnedAttributeRecord
     public Guid Id { get; set; }
 
     public OwnedAttributeValue Value { get; set; } = new();
+    public OwnedAttributeValue JsonValue { get; set; } = new();
+    public OwnedAttributeValue GenericValue { get; set; } = new();
+    public OwnedAttributeValue GenericActionValue { get; set; } = new();
+    public OwnedAttributeValue SchemaValue { get; set; } = new();
+    public OwnedAttributeValue SchemaActionValue { get; set; } = new();
+    public OwnedAttributeValue NamedJsonValue { get; set; } = new();
+    public OwnedAttributeValue GenericJsonValue { get; set; } = new();
 }
 
-[Owned]
 internal sealed class OwnedAttributeValue
 {
     public string Label { get; set; } = string.Empty;
 
     public int Rank { get; set; }
+
+    public OwnedAttributeDetails Details { get; set; } = new();
+
+    public OwnedAttributeDetails Audit { get; set; } = new();
+
+    public OwnedAttributeDetails Review { get; set; } = new();
+
+    public OwnedAttributeDetails Settings { get; set; } = new();
+
+    public OwnedAttributeDetails Notes { get; set; } = new();
+
+    public OwnedAttributeDetails Archive { get; set; } = new();
+}
+
+[Owned]
+internal sealed class OwnedAttributeDetails
+{
+    public string Code { get; set; } = string.Empty;
 }
 
 internal sealed class BackingFieldRecord
@@ -1556,6 +1960,15 @@ internal sealed class AddressInfo
     public string Street { get; set; } = string.Empty;
 
     public string City { get; set; } = string.Empty;
+
+    public AddressDetails Details { get; set; } = new();
+
+    public AddressDetails ShippingDetails { get; set; } = new();
+}
+
+internal sealed class AddressDetails
+{
+    public string Code { get; set; } = string.Empty;
 }
 
 internal sealed class PrimitiveCollectionRecord

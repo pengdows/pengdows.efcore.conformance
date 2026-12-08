@@ -12,6 +12,36 @@ namespace pengdows.efcore.conformance.EF10.Relational;
 public sealed class InterceptionTests
 {
     [Fact]
+    [BehavioralCoverage("EF10-INTERCEPTION-SAVE-SYNC",
+        "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder AddInterceptors(Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)",
+        "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder AddInterceptors(System.Collections.Generic.IEnumerable<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor> interceptors)")]
+    public async Task AddInterceptors_ArrayAndEnumerableOverloadsRegisterCallbacks()
+    {
+        var arrayInterceptor = new RecordingSaveChangesInterceptor();
+        var enumerableInterceptor = new RecordingSaveChangesInterceptor();
+        var first = CreatePerson("Array interceptor overload");
+        var second = CreatePerson("Enumerable interceptor overload");
+
+        await using (var context = ProviderTestRuntime.CreateContext(options => options.AddInterceptors([arrayInterceptor])))
+        {
+            await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+            context.People.Add(first);
+            Assert.Equal(1, context.SaveChanges());
+        }
+
+        await using (var context = ProviderTestRuntime.CreateContext(options => options.AddInterceptors((IEnumerable<IInterceptor>)[enumerableInterceptor])))
+        {
+            context.People.Add(second);
+            Assert.Equal(1, context.SaveChanges());
+        }
+
+        Assert.Equal(1, arrayInterceptor.SavingChangesCalls);
+        Assert.Equal(1, arrayInterceptor.SavedChangesCalls);
+        Assert.Equal(1, enumerableInterceptor.SavingChangesCalls);
+        Assert.Equal(1, enumerableInterceptor.SavedChangesCalls);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-INTERCEPTION-SAVE-SYNC", "Microsoft.EntityFrameworkCore.DbContextOptionsBuilder.AddInterceptors", "Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor.SavingChanges", "Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor.SavedChanges", "Microsoft.EntityFrameworkCore.DbContext.SaveChanges")]
     public async Task SaveChanges_InvokesSynchronousInterceptorCallbacks()
     {

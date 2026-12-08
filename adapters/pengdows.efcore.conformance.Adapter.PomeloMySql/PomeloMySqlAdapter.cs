@@ -68,10 +68,13 @@ public sealed class PomeloMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMapp
             "execute-delete",
             "external-connection",
             "parameterized-collection-modes",
-            "native-type-fidelity"
+            "native-type-fidelity",
+            "isolation-serializable"
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "datetimeoffset-offset-roundtrip",
+            "idempotent-migration-scripts",
             "filtered-indexes",
             "json-mapping",
             "primitive-collections",
@@ -93,8 +96,14 @@ public sealed class PomeloMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMapp
 
     public IReadOnlyList<NativeTypeMapping> NativeTypeMappings => DeclaredNativeTypes;
 
+    // The server's own version, detected once per connection string: the adapter must not claim a version the server is not.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ServerVersion> DetectedVersions = new(StringComparer.Ordinal);
+
+    private static ServerVersion VersionFor(string connectionString) =>
+        DetectedVersions.GetOrAdd(connectionString, ServerVersion.AutoDetect);
+
     public void Configure(DbContextOptionsBuilder options, string connectionString) =>
-        options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 4, 0)));
+        options.UseMySql(connectionString, VersionFor(connectionString));
 
     public void ConfigureParameterizedCollectionMode(
         DbContextOptionsBuilder options,
@@ -102,7 +111,7 @@ public sealed class PomeloMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMapp
         ParameterTranslationMode mode) =>
         options.UseMySql(
             connectionString,
-            new MySqlServerVersion(new Version(8, 4, 0)),
+            VersionFor(connectionString),
             mysql => mysql.UseParameterizedCollectionMode(mode));
 
     public Task InitializeDatabaseAsync(DbContext context, CancellationToken cancellationToken) =>

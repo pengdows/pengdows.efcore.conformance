@@ -56,12 +56,13 @@ public sealed class PengdowsMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMa
             "migration-rename-index", "migration-check-constraint", "index-schema-metadata", "schema-comments",
             "migration-add-constraint-operations", "case-insensitive-collation", "index-sort-metadata",
             "database-collation-migration", "raw-sql", "execute-update", "execute-delete", "external-connection",
-            "parameterized-collection-modes", "native-type-fidelity"
+            "parameterized-collection-modes", "native-type-fidelity", "isolation-serializable"
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
             "filtered-indexes", "json-mapping", "primitive-collections", "least-greatest-functions",
-            "migration-set-default", "sequences", "schemas", "schema-qualified-functions"
+            "migration-set-default", "sequences", "schemas", "schema-qualified-functions", "idempotent-migration-scripts",
+            "datetimeoffset-offset-roundtrip"
         });
 
     public string Name => "pengdows.efcore.adonet MySQL";
@@ -74,6 +75,7 @@ public sealed class PengdowsMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMa
 
     public IReadOnlyList<NativeTypeMapping> NativeTypeMappings => DeclaredNativeTypes;
 
+    // UseAdoNetMySql detects the server's dialect when it is configured, so features the server lacks are refused at translation.
     public void Configure(DbContextOptionsBuilder options, string connectionString) => options.UseAdoNetMySql(connectionString);
 
     public void ConfigureParameterizedCollectionMode(DbContextOptionsBuilder options, string connectionString, ParameterTranslationMode mode) =>

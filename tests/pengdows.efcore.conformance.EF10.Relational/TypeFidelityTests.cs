@@ -126,6 +126,93 @@ public sealed class TypeFidelityTests
     }
 
     [Fact]
+    [BehavioralCoverage("EF10-TYPES-ROUNDTRIP-SYNC", "System.Linq.Queryable.OrderBy", "System.Linq.Queryable.Where")]
+    public async Task SqliteDecimalTextValues_CompareAndOrderNumerically()
+    {
+        if (!ProviderTestRuntime.Adapter.Name.Contains("SQLite", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var low = CreateValue(2m);
+        var lowDuplicate = CreateValue(2m);
+        var high = CreateValue(123456789012345.1234m);
+        await using (var write = ProviderTestRuntime.CreateContext())
+        {
+            await ProviderTestRuntime.InitializeAsync(write, TestContext.Current.CancellationToken);
+            write.ScalarRecords.AddRange(low, lowDuplicate, high);
+            await write.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var read = ProviderTestRuntime.CreateContext();
+        var ordered = await read.ScalarRecords.AsNoTracking()
+            .Where(record => record.Id == low.Id || record.Id == lowDuplicate.Id || record.Id == high.Id)
+            .OrderBy(record => record.Amount)
+            .Select(record => record.Amount)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+        var aboveThree = await read.ScalarRecords.AsNoTracking()
+            .Where(record => (record.Id == low.Id || record.Id == lowDuplicate.Id || record.Id == high.Id) && record.Amount > 3m)
+            .Select(record => record.Amount)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+        var exactSum = await read.ScalarRecords.AsNoTracking()
+            .Where(record => record.Id == high.Id)
+            .Select(record => record.Amount + 0.0001m)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        var aggregate = read.ScalarRecords.AsNoTracking()
+            .Where(record => record.Id == low.Id || record.Id == lowDuplicate.Id || record.Id == high.Id)
+            .Select(record => record.Amount);
+        var sum = await aggregate.SumAsync(TestContext.Current.CancellationToken);
+        var average = await aggregate.AverageAsync(TestContext.Current.CancellationToken);
+        var minimum = await aggregate.MinAsync(TestContext.Current.CancellationToken);
+        var maximum = await aggregate.MaxAsync(TestContext.Current.CancellationToken);
+        var distinctSum = await read.ScalarRecords.AsNoTracking()
+            .Where(record => record.Id == low.Id || record.Id == lowDuplicate.Id || record.Id == high.Id)
+            .Select(record => record.Amount)
+            .Distinct()
+            .SumAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([2m, 2m, 123456789012345.1234m], ordered);
+        Assert.Equal([123456789012345.1234m], aboveThree);
+        Assert.Equal(123456789012345.1235m, exactSum);
+        Assert.Equal(123456789012349.1234m, sum);
+        Assert.Equal(123456789012349.1234m / 3m, average);
+        Assert.Equal(2m, minimum);
+        Assert.Equal(123456789012345.1234m, maximum);
+        Assert.Equal(123456789012347.1234m, distinctSum);
+    }
+
+    [Fact]
+    [BehavioralCoverage("EF10-TYPES-SQLITE-EXTERNAL-CONNECTION-FUNCTIONS", "Microsoft.EntityFrameworkCore.DbContext.Database")]
+    public async Task SqliteDecimalFunctions_AreAvailableWithAnAlreadyOpenConnection()
+    {
+        if (!ProviderTestRuntime.Adapter.Name.Contains("SQLite", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var adapter = Assert.IsAssignableFrom<IAdoNetProviderAdapter>(ProviderTestRuntime.Adapter);
+        await using var connection = adapter.CreateConnection(ProviderTestRuntime.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        var externalAdapter = Assert.IsAssignableFrom<IExternalConnectionAdapter>(ProviderTestRuntime.Adapter);
+        var options = new DbContextOptionsBuilder<ConformanceDbContext>();
+        externalAdapter.Configure(options, connection);
+        await using var context = new ConformanceDbContext(options.Options);
+        var first = CreateValue(2m);
+        var second = CreateValue(10m);
+        await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
+        context.ScalarRecords.AddRange(first, second);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var actual = await context.ScalarRecords.AsNoTracking()
+            .Where(record => record.Id == first.Id || record.Id == second.Id)
+            .OrderBy(record => record.Amount)
+            .Select(record => record.Amount)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal([2m, 10m], actual);
+    }
+
+    [Fact]
     [BehavioralCoverage("EF10-TYPES-BOUNDARIES-ASYNC", "Microsoft.EntityFrameworkCore.DbContext.SaveChangesAsync", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.SingleAsync")]
     [NativeTypeCoverage("DATE", typeof(DateOnly), "EF10-TYPES-BOUNDARIES-ASYNC")]
     [NativeTypeCoverage("TIME", typeof(TimeOnly), "EF10-TYPES-BOUNDARIES-ASYNC")]
