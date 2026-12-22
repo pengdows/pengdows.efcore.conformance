@@ -1,0 +1,307 @@
+behaviour	disposition	where_or_reason
+aggregate.standard_deviation_sample	provider-specific	needs EF.Functions methods only the provider package defines
+aggregate.standard_deviation_sample_and_population	provider-specific	needs EF.Functions methods only the provider package defines
+aggregate.variance_sample_and_population	provider-specific	needs EF.Functions methods only the provider package defines
+big_integer.abs	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.is_even	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.is_one	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.is_zero	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.max	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.min	deferred	needs a BigInteger column mapping, which only some providers have
+big_integer.pow	deferred	needs a BigInteger column mapping, which only some providers have
+binary.hex	provider-specific	needs EF.Functions methods only the provider package defines
+binary.substr_from_offset	provider-specific	needs EF.Functions methods only the provider package defines
+binary.substr_with_length	provider-specific	needs EF.Functions methods only the provider package defines
+binary.unhex	provider-specific	needs EF.Functions methods only the provider package defines
+binary.unhex_in_predicate	provider-specific	needs EF.Functions methods only the provider package defines
+binary.unhex_with_ignore_chars	provider-specific	needs EF.Functions methods only the provider package defines
+byte_array.any	ported	ScalarFunctionCases
+char.to_lower	ported	ScalarFunctionCases
+char.to_upper	ported	ScalarFunctionCases
+collate.explicit_collation_resolves_mix_case_insensitive	provider-specific	needs two conflicting MySQL collations; CollationTests covers EF.Functions.Collate
+collate.explicit_collation_resolves_mix_case_sensitive	provider-specific	needs two conflicting MySQL collations; CollationTests covers EF.Functions.Collate
+collate.incompatible_collations_fail	provider-specific	needs a MySQL connection collation
+convert.char_to_integer	ported	ScalarFunctionCases
+convert.char_to_numeric_respects_mapping	provider-specific	needs a numeric column mapping for char
+convert.explicit_numeric_cast_and_string_concat	ported	ScalarFunctionCases
+convert.integer_to_char	ported	ScalarFunctionCases
+convert.to_int_and_tostring_projection	ported	ScalarFunctionCases
+convert.to_string_on_scalar_types	ported	ScalarFunctionCases
+date_diff.day	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.day_dateonly	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.day_dateonly_to_datetime	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.hour	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.microsecond	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.millisecond	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.minute	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.month	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.nanosecond	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.quarter	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.second	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.tick	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.week	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.week_datetimeoffset	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.week_null_argument	provider-specific	needs EF.Functions methods only the provider package defines
+date_diff.year	provider-specific	needs EF.Functions methods only the provider package defines
+dateonly.add_methods_projection	ported	ScalarFunctionCases
+dateonly.add_years_then_add_months	ported	ScalarFunctionCases
+dateonly.add_years_then_year	ported	ScalarFunctionCases
+dateonly.day_number	ported	ScalarFunctionCases
+dateonly.day_number_from_datetime_today	ported	ScalarFunctionCases
+dateonly.day_number_subtraction	ported	ScalarFunctionCases
+dateonly.from_datetime	ported	ScalarFunctionCases
+dateonly.from_day_number	ported	ScalarFunctionCases
+dateonly.to_datetime_midnight	ported	ScalarFunctionCases
+dateonly.to_datetime_with_time	ported	ScalarFunctionCases
+datetime.add_days_correlated_subquery_argument	ported	ScalarFunctionCases
+datetime.add_days_fractional	ported	ScalarFunctionCases
+datetime.add_methods	ported	ScalarFunctionCases
+datetime.add_methods_nullable	ported	ScalarFunctionCases
+datetime.add_years_parameter	ported	ScalarFunctionCases
+datetime.at_time_zone_then_add	deferred	needs an unzoned column, which only some providers separate from a zoned one
+datetime.component_properties	ported	ScalarFunctionCases
+datetime.component_properties_nullable	ported	ScalarFunctionCases
+datetime.constructor_with_local_kind	deferred	result depends on the time zones of the client and the database session
+datetime.constructor_with_time_components	ported	ScalarFunctionCases
+datetime.constructor_year_month_day	ported	ScalarFunctionCases
+datetime.convert_time_by_system_time_zone_id	ported	ScalarFunctionCases
+datetime.convert_time_to_utc	deferred	result depends on the time zones of the client and the database session
+datetime.date_component_in_filter	ported	ScalarFunctionCases
+datetime.date_group_by_key	ported	ScalarFunctionCases
+datetime.date_part_members	ported	ScalarFunctionCases
+datetime.date_projection	ported	ScalarFunctionCases
+datetime.difference_days	ported	ScalarFunctionCases
+datetime.millisecond_of_add_years	ported	ScalarFunctionCases
+datetime.now_and_utcnow	deferred	result depends on the time zones of the client and the database session
+datetime.now_as_parameter	ported	ScalarFunctionCases
+datetime.now_compared_to_constant	ported	ScalarFunctionCases
+datetime.now_date_comparison	ported	ScalarFunctionCases
+datetime.now_in_filter	ported	ScalarFunctionCases
+datetime.nullable_date_group_by_key	ported	ScalarFunctionCases
+datetime.subtract_timespan	ported	ScalarFunctionCases
+datetime.time_of_day_of_add_years	ported	ScalarFunctionCases
+datetime.today_add_days_comparison	ported	ScalarFunctionCases
+datetime.today_equality_and_date_comparisons	ported	ScalarFunctionCases
+datetime.utcnow_compared_to_constant	ported	ScalarFunctionCases
+datetime.utcnow_in_filter	ported	ScalarFunctionCases
+datetime.year_of_add_years	ported	ScalarFunctionCases
+datetimeoffset.add_days_fractional	ported	ScalarFunctionCases
+datetimeoffset.add_methods	ported	ScalarFunctionCases
+datetimeoffset.add_methods_nullable	ported	ScalarFunctionCases
+datetimeoffset.at_time_zone_column	provider-specific	needs EF.Functions methods only the provider package defines
+datetimeoffset.at_time_zone_constant	provider-specific	needs EF.Functions methods only the provider package defines
+datetimeoffset.at_time_zone_null	provider-specific	needs EF.Functions methods only the provider package defines
+datetimeoffset.at_time_zone_parameter	provider-specific	needs EF.Functions methods only the provider package defines
+datetimeoffset.component_properties	ported	ScalarFunctionCases
+datetimeoffset.component_properties_nullable	ported	ScalarFunctionCases
+datetimeoffset.date_member_projection	ported	ScalarFunctionCases
+datetimeoffset.datetime_member	ported	ScalarFunctionCases
+datetimeoffset.local_datetime_member	deferred	result depends on the time zones of the client and the database session
+datetimeoffset.now	ported	ScalarFunctionCases
+datetimeoffset.now_compared_to_constant	ported	ScalarFunctionCases
+datetimeoffset.subtraction_compared_to_timespan	ported	ScalarFunctionCases
+datetimeoffset.utc_datetime_member	ported	ScalarFunctionCases
+datetimeoffset.utcnow	ported	ScalarFunctionCases
+datetimeoffset.utcnow_compared_to_constant	ported	ScalarFunctionCases
+enum.unmapped_int_cast_comparison	ported	ScalarFunctionCases
+enum.unmapped_parameter_cast_implicit	ported	ScalarFunctionCases
+guid.create_version7	ported	ScalarFunctionCases
+guid.new_guid	ported	ScalarFunctionCases
+guid.new_guid_compare_with_parameter	ported	ScalarFunctionCases
+hex.to_hex_string	provider-specific	needs EF.Functions methods only the provider package defines
+instant.in_utc_local_datetime	provider-specific	needs the NodaTime plugin
+like.datetime_operand	provider-specific	needs EF.Functions methods only the provider package defines
+like.int_operand	provider-specific	needs EF.Functions methods only the provider package defines
+like.int_operand_with_escape	provider-specific	needs EF.Functions methods only the provider package defines
+like.pattern_with_backslash_empty_escape	ported	ScalarFunctionCases
+like.prefix_pattern	ported	ScalarFunctionCases
+like.short_operand	provider-specific	needs EF.Functions methods only the provider package defines
+like.uint_operand	provider-specific	needs EF.Functions methods only the provider package defines
+math.abs_double	ported	ScalarFunctionCases
+math.acos	ported	ScalarFunctionCases
+math.ceiling_double	ported	ScalarFunctionCases
+math.cos	ported	ScalarFunctionCases
+math.degrees_function	provider-specific	needs EF.Functions methods only the provider package defines
+math.floor_double	ported	ScalarFunctionCases
+math.log_with_base_argument_order	ported	ScalarFunctionCases
+math.pow_double	ported	ScalarFunctionCases
+math.radians_function	provider-specific	needs EF.Functions methods only the provider package defines
+math.round_double	ported	ScalarFunctionCases
+math.sin	ported	ScalarFunctionCases
+math.truncate_double	ported	ScalarFunctionCases
+nodatime_local_date.add_period	provider-specific	needs the NodaTime plugin
+nodatime_local_date.at_midnight	provider-specific	needs the NodaTime plugin
+nodatime_local_date.at_time	provider-specific	needs the NodaTime plugin
+nodatime_local_date.day	provider-specific	needs the NodaTime plugin
+nodatime_local_date.day_of_year	provider-specific	needs the NodaTime plugin
+nodatime_local_date.less_than	provider-specific	needs the NodaTime plugin
+nodatime_local_date.month	provider-specific	needs the NodaTime plugin
+nodatime_local_date.subtract_column	provider-specific	needs the NodaTime plugin
+nodatime_local_date.subtract_constant	provider-specific	needs the NodaTime plugin
+nodatime_local_date.subtract_parameter	provider-specific	needs the NodaTime plugin
+nodatime_local_date.year	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.date	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.day	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.day_of_week	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.day_of_year	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.hour	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.in_zone_to_instant_column_zone	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.in_zone_to_instant_constant_zone	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.minute	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.month	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.second	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.subtract_to_period	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.time_of_day	provider-specific	needs the NodaTime plugin
+nodatime_local_datetime.year	provider-specific	needs the NodaTime plugin
+nodatime_local_time.hour	provider-specific	needs the NodaTime plugin
+nodatime_local_time.minute	provider-specific	needs the NodaTime plugin
+nodatime_local_time.second	provider-specific	needs the NodaTime plugin
+nodatime_local_time.subtract_to_period	provider-specific	needs the NodaTime plugin
+regex.count_constant_pattern	ported	ScalarFunctionCases
+regex.count_ignore_case	ported	ScalarFunctionCases
+regex.count_ignore_pattern_whitespace	ported	ScalarFunctionCases
+regex.count_multiline	ported	ScalarFunctionCases
+regex.count_options_none	ported	ScalarFunctionCases
+regex.count_parameter_pattern	ported	ScalarFunctionCases
+regex.count_singleline	ported	ScalarFunctionCases
+regex.count_singleline_ignore_case	ported	ScalarFunctionCases
+regex.count_unsupported_option_throws	ported	ScalarFunctionCases
+regex.is_match_constant_pattern	ported	ScalarFunctionCases
+regex.is_match_ignore_case	ported	ScalarFunctionCases
+regex.is_match_ignore_case_negated	ported	ScalarFunctionCases
+regex.is_match_ignore_pattern_whitespace	ported	ScalarFunctionCases
+regex.is_match_multiline	ported	ScalarFunctionCases
+regex.is_match_negated	ported	ScalarFunctionCases
+regex.is_match_options_none	ported	ScalarFunctionCases
+regex.is_match_parameter_pattern	ported	ScalarFunctionCases
+regex.is_match_pattern_escaped	ported	ScalarFunctionCases
+regex.is_match_precompiled	deferred	needs the query precompilation tool
+regex.is_match_singleline	ported	ScalarFunctionCases
+regex.is_match_singleline_ignore_case	ported	ScalarFunctionCases
+regex.is_match_unsupported_option_throws	ported	ScalarFunctionCases
+regex.replace_constant_pattern	ported	ScalarFunctionCases
+regex.replace_ignore_case	ported	ScalarFunctionCases
+regex.replace_ignore_pattern_whitespace	ported	ScalarFunctionCases
+regex.replace_multiline	ported	ScalarFunctionCases
+regex.replace_options_none	ported	ScalarFunctionCases
+regex.replace_parameter_pattern	ported	ScalarFunctionCases
+regex.replace_singleline	ported	ScalarFunctionCases
+regex.replace_singleline_ignore_case	ported	ScalarFunctionCases
+regex.replace_unsupported_option_throws	ported	ScalarFunctionCases
+string.case_insensitive_search_option_with_literal_wildcards	provider-specific	needs a provider-only context option
+string.case_insensitive_search_parameter_bound_null_safe	provider-specific	needs a provider-only context option
+string.concat_explicit_object_array	ported	ScalarFunctionCases
+string.concat_explicit_object_array_single	ported	ScalarFunctionCases
+string.concat_explicit_string_array	ported	ScalarFunctionCases
+string.concat_explicit_string_array_single	ported	ScalarFunctionCases
+string.concat_generic_enumerable	ported	ScalarFunctionCases
+string.concat_generic_enumerable_single	ported	ScalarFunctionCases
+string.concat_object_and_column	ported	ScalarFunctionCases
+string.concat_object_array_with_column	ported	ScalarFunctionCases
+string.concat_params_object_array_with_column	ported	ScalarFunctionCases
+string.concat_single_object	ported	ScalarFunctionCases
+string.concat_string_array_with_column	ported	ScalarFunctionCases
+string.concat_string_enumerable	ported	ScalarFunctionCases
+string.concat_string_enumerable_single	ported	ScalarFunctionCases
+string.concat_two_objects_and_column	ported	ScalarFunctionCases
+string.contains_constant	ported	ScalarFunctionCases
+string.contains_escapes_backslash	ported	ScalarFunctionCases
+string.contains_escapes_wildcard	ported	ScalarFunctionCases
+string.contains_special_characters_no_match	ported	ScalarFunctionCases
+string.contains_with_parameter	ported	ScalarFunctionCases
+string.ends_with_constant	ported	ScalarFunctionCases
+string.ends_with_escapes_backslash	ported	ScalarFunctionCases
+string.ends_with_escapes_wildcard	ported	ScalarFunctionCases
+string.ends_with_null_and_constant	ported	ScalarFunctionCases
+string.equals_method	ported	ScalarFunctionCases
+string.index_of_over_max_length_string	ported	ScalarFunctionCases
+string.join_ordered_aggregate_precompiled	deferred	needs the query precompilation tool
+string.length	ported	ScalarFunctionCases
+string.pad_left_default_char	ported	ScalarFunctionCases
+string.pad_left_length_parameter	ported	ScalarFunctionCases
+string.pad_left_with_char	ported	ScalarFunctionCases
+string.pad_left_with_char_length_parameter	ported	ScalarFunctionCases
+string.pad_right_default_char	ported	ScalarFunctionCases
+string.pad_right_length_parameter	ported	ScalarFunctionCases
+string.pad_right_with_char	ported	ScalarFunctionCases
+string.pad_right_with_char_length_parameter	ported	ScalarFunctionCases
+string.remove_from_index	ported	ScalarFunctionCases
+string.remove_with_count	ported	ScalarFunctionCases
+string.replace	ported	ScalarFunctionCases
+string.reverse_function	provider-specific	needs EF.Functions methods only the provider package defines
+string.split_part_one_based	provider-specific	needs EF.Functions methods only the provider package defines
+string.starts_with_case_sensitive_by_default	provider-specific	case sensitivity follows the database collation
+string.starts_with_constant	ported	ScalarFunctionCases
+string.starts_with_escapes_backslash	ported	ScalarFunctionCases
+string.starts_with_escapes_wildcard	ported	ScalarFunctionCases
+string.starts_with_null_and_constant	ported	ScalarFunctionCases
+string.starts_with_parameter_containing_escape_char	ported	ScalarFunctionCases
+string.substring_start_and_length	ported	ScalarFunctionCases
+string.substring_start_from_index_of	ported	ScalarFunctionCases
+string.substring_start_only_constant	ported	ScalarFunctionCases
+string.substring_start_only_parameter	ported	ScalarFunctionCases
+string.to_lower	ported	ScalarFunctionCases
+string.to_upper	ported	ScalarFunctionCases
+string_comparison.contains_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.contains_current_culture	ported	ScalarFunctionCases
+string_comparison.contains_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.contains_invariant_culture	ported	ScalarFunctionCases
+string_comparison.contains_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.contains_ordinal	ported	ScalarFunctionCases
+string_comparison.contains_ordinal_ignore_case	ported	ScalarFunctionCases
+string_comparison.ends_with_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.ends_with_current_culture	ported	ScalarFunctionCases
+string_comparison.ends_with_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.ends_with_invariant_culture	ported	ScalarFunctionCases
+string_comparison.ends_with_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.ends_with_ordinal	ported	ScalarFunctionCases
+string_comparison.ends_with_ordinal_ignore_case	ported	ScalarFunctionCases
+string_comparison.equals_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.equals_current_culture	ported	ScalarFunctionCases
+string_comparison.equals_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.equals_invariant_culture	ported	ScalarFunctionCases
+string_comparison.equals_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.equals_ordinal	ported	ScalarFunctionCases
+string_comparison.equals_ordinal_ignore_case	ported	ScalarFunctionCases
+string_comparison.index_of_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.index_of_constant_start_index	ported	ScalarFunctionCases
+string_comparison.index_of_current_culture	ported	ScalarFunctionCases
+string_comparison.index_of_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.index_of_invariant_culture	ported	ScalarFunctionCases
+string_comparison.index_of_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.index_of_ordinal	ported	ScalarFunctionCases
+string_comparison.index_of_ordinal_ignore_case	ported	ScalarFunctionCases
+string_comparison.index_of_parameter_start_index	ported	ScalarFunctionCases
+string_comparison.starts_with_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.starts_with_current_culture	ported	ScalarFunctionCases
+string_comparison.starts_with_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.starts_with_invariant_culture	ported	ScalarFunctionCases
+string_comparison.starts_with_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.starts_with_ordinal	ported	ScalarFunctionCases
+string_comparison.starts_with_ordinal_ignore_case	ported	ScalarFunctionCases
+string_comparison.static_equals_comparison_parameter	ported	ScalarFunctionCases
+string_comparison.static_equals_current_culture	ported	ScalarFunctionCases
+string_comparison.static_equals_current_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.static_equals_invariant_culture	ported	ScalarFunctionCases
+string_comparison.static_equals_invariant_culture_ignore_case	ported	ScalarFunctionCases
+string_comparison.static_equals_ordinal	ported	ScalarFunctionCases
+string_comparison.static_equals_ordinal_ignore_case	ported	ScalarFunctionCases
+timeonly.from_datetime	ported	ScalarFunctionCases
+timespan.total_days	ported	ScalarFunctionCases
+timespan.total_hours	ported	ScalarFunctionCases
+timespan.total_milliseconds	ported	ScalarFunctionCases
+timespan.total_minutes	ported	ScalarFunctionCases
+timespan.total_seconds	ported	ScalarFunctionCases
+user_defined_function.default_schema_when_unspecified	existing	DbFunctionTests
+user_defined_function.scalar_function_mapping	existing	DbFunctionTests
+zoned_datetime.date	provider-specific	needs the NodaTime plugin
+zoned_datetime.day	provider-specific	needs the NodaTime plugin
+zoned_datetime.day_of_week	provider-specific	needs the NodaTime plugin
+zoned_datetime.day_of_year	provider-specific	needs the NodaTime plugin
+zoned_datetime.hour	provider-specific	needs the NodaTime plugin
+zoned_datetime.minute	provider-specific	needs the NodaTime plugin
+zoned_datetime.month	provider-specific	needs the NodaTime plugin
+zoned_datetime.second	provider-specific	needs the NodaTime plugin
+zoned_datetime.subtract	provider-specific	needs the NodaTime plugin
+zoned_datetime.to_instant	provider-specific	needs the NodaTime plugin
+zoned_datetime.year	provider-specific	needs the NodaTime plugin

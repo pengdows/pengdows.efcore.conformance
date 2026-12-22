@@ -39,6 +39,18 @@ Conformance suites (`EF10.Relational`, `MySql.Behavior`) call public EF Core API
 
 Tests that need EF services or generated text (design-time code generation, `IMigrator` scripts, query tags in command text) are in `tests/pengdows.efcore.conformance.EF10.Services`. Run that project with the same runner and profiles. Its results are not conformance results.
 
+## Ported upstream behaviours
+
+`manifests/upstream-behaviours/<area>.tsv` lists every general behaviour the upstream providers test in that area, and says whether it is `ported`, already covered (`existing`), `provider-specific` or `deferred`, with the reason. A harness check keeps the `ported` rows and the test cases in step.
+
+`query-functions` is the first area: 306 behaviours, 204 ported. Its cases (`ScalarFunctionCases.cs`) follow three rules:
+
+- The same query over the same rows in memory gives the expected result. Functions that only exist in SQL state the expected rows.
+- The function sits in a predicate or grouping key. EF evaluates a final projection in memory, which would hide a function the database never computed.
+- A predicate must match some rows but not all, so a function that does nothing fails.
+
+A provider that refuses a function is reported as untranslatable. Wrong rows, or any other error, is a failure.
+
 ## Run the initial tools
 
 ```sh

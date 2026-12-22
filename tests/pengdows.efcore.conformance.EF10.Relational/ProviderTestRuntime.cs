@@ -284,6 +284,8 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
 
     public DbSet<TemporalProbe> TemporalProbes => Set<TemporalProbe>();
 
+    public DbSet<FunctionProbe> FunctionProbes => Set<FunctionProbe>();
+
     public DbSet<CompositeRegion> CompositeRegions => Set<CompositeRegion>();
 
     public DbSet<CompositeStore> CompositeStores => Set<CompositeStore>();
@@ -877,13 +879,27 @@ internal sealed class ConformanceDbContext(DbContextOptions<ConformanceDbContext
             var ownedDetails = ownedValue.OwnsOne(typeof(OwnedAttributeDetails), nameof(OwnedAttributeValue.Details));
             ownedDetails.Property(nameof(OwnedAttributeDetails.Code)).HasColumnName("details_code").IsRequired();
             ownedDetails.ToTable("ef10conformance_ownedattribute_details");
+            // Without JSON columns these three owned values fall back to columns of the owner's table.
+            var supportsJson = ProviderTestRuntime.Adapter.Capabilities.Supports("json-mapping");
             var jsonOwned = entity.OwnsOne(record => record.JsonValue);
-            jsonOwned.ToJson("json_value");
+            if (supportsJson)
+            {
+                jsonOwned.ToJson("json_value");
+            }
+
             jsonOwned.Property(value => value.Label);
             var genericJsonOwned = entity.OwnsOne(record => record.GenericJsonValue);
-            genericJsonOwned.ToJson();
+            if (supportsJson)
+            {
+                genericJsonOwned.ToJson();
+            }
+
             var nonGenericNamedJsonOwned = entity.OwnsOne(typeof(OwnedAttributeValue), nameof(OwnedAttributeRecord.NamedJsonValue));
-            nonGenericNamedJsonOwned.ToJson("named_json_value");
+            if (supportsJson)
+            {
+                nonGenericNamedJsonOwned.ToJson("named_json_value");
+            }
+
             var genericOwned = entity.OwnsOne(record => record.GenericValue);
             genericOwned.ToTable("ef10conformance_ownedattribute_generic");
             genericOwned.Property(value => value.Label).HasColumnName("label");

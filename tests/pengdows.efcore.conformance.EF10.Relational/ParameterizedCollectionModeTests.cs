@@ -4,6 +4,10 @@ using Xunit;
 
 namespace pengdows.efcore.conformance.EF10.Relational;
 
+/// <summary>
+/// Every query is tagged with its mode. EF's compiled-query cache key has no collection mode, so untagged queries of one shape
+/// all run the SQL of whichever mode compiled first, and the other modes go untested.
+/// </summary>
 [Collection(RelationalTestCollection.Name)]
 [CapabilityRequirement("relational")]
 public sealed class ParameterizedCollectionModeTests
@@ -32,7 +36,7 @@ public sealed class ParameterizedCollectionModeTests
         foreach (var mode in CollectionModes)
         {
             await using var context = ProviderTestRuntime.CreateContext(mode);
-            var people = context.People.Where(person => person.Name.StartsWith(batch));
+            var people = context.People.TagWith(mode.ToString()).Where(person => person.Name.StartsWith(batch));
             var empty = people.Where(person => Array.Empty<string?>().Contains(person.OptionalLabel)).Select(person => person.Name).ToArray();
             var singleton = people.Where(person => new string?[] { "needle" }.Contains(person.OptionalLabel)).Select(person => person.Name).ToArray();
             var withNull = people.Where(person => new string?[] { null, "needle" }.Contains(person.OptionalLabel)).Select(person => person.Name).ToArray();
@@ -70,13 +74,13 @@ public sealed class ParameterizedCollectionModeTests
         foreach (var mode in CollectionModes)
         {
             await using var context = ProviderTestRuntime.CreateContext(mode);
-            var empty = await context.People.Where(person => person.Name.StartsWith(batch) && Array.Empty<string?>().Contains(person.OptionalLabel))
+            var empty = await context.People.TagWith(mode.ToString()).Where(person => person.Name.StartsWith(batch) && Array.Empty<string?>().Contains(person.OptionalLabel))
                 .Select(person => person.Name)
                 .ToArrayAsync(TestContext.Current.CancellationToken);
-            var singleton = await context.People.Where(person => person.Name.StartsWith(batch) && new string?[] { "needle" }.Contains(person.OptionalLabel))
+            var singleton = await context.People.TagWith(mode.ToString()).Where(person => person.Name.StartsWith(batch) && new string?[] { "needle" }.Contains(person.OptionalLabel))
                 .Select(person => person.Name)
                 .ToArrayAsync(TestContext.Current.CancellationToken);
-            var withNull = await context.People.Where(person => person.Name.StartsWith(batch) && new string?[] { null, "needle" }.Contains(person.OptionalLabel))
+            var withNull = await context.People.TagWith(mode.ToString()).Where(person => person.Name.StartsWith(batch) && new string?[] { null, "needle" }.Contains(person.OptionalLabel))
                 .Select(person => person.Name)
                 .ToArrayAsync(TestContext.Current.CancellationToken);
 
@@ -106,7 +110,7 @@ public sealed class ParameterizedCollectionModeTests
         foreach (var mode in CollectionModes)
         {
             await using var query = ProviderTestRuntime.CreateContext(mode);
-            var count = query.People.Where(person => values.Contains(person.Age)).Count(person => person.Id == record.Id);
+            var count = query.People.TagWith(mode.ToString()).Where(person => values.Contains(person.Age)).Count(person => person.Id == record.Id);
             Assert.Equal(1, count);
         }
     }
@@ -128,7 +132,7 @@ public sealed class ParameterizedCollectionModeTests
         foreach (var mode in CollectionModes)
         {
             await using var query = ProviderTestRuntime.CreateContext(mode);
-            var count = await query.People
+            var count = await query.People.TagWith(mode.ToString())
                 .Where(person => values.Contains(person.Age))
                 .CountAsync(person => person.Id == record.Id, TestContext.Current.CancellationToken);
             Assert.Equal(1, count);
@@ -181,7 +185,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.MultipleParameters);
 
-        var actual = context.People
+        var actual = context.People.TagWith(nameof(ParameterTranslationMode.MultipleParameters))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)
@@ -197,7 +201,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.MultipleParameters);
 
-        var actual = await context.People
+        var actual = await context.People.TagWith(nameof(ParameterTranslationMode.MultipleParameters))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)
@@ -213,7 +217,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.Constant);
 
-        var actual = context.People
+        var actual = context.People.TagWith(nameof(ParameterTranslationMode.Constant))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)
@@ -229,7 +233,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.Constant);
 
-        var actual = await context.People
+        var actual = await context.People.TagWith(nameof(ParameterTranslationMode.Constant))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)
@@ -245,7 +249,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.Parameter);
 
-        var actual = context.People
+        var actual = context.People.TagWith(nameof(ParameterTranslationMode.Parameter))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)
@@ -261,7 +265,7 @@ public sealed class ParameterizedCollectionModeTests
         var ids = await SeedAsync();
         await using var context = ProviderTestRuntime.CreateContext(ParameterTranslationMode.Parameter);
 
-        var actual = await context.People
+        var actual = await context.People.TagWith(nameof(ParameterTranslationMode.Parameter))
             .Where(person => ids.Contains(person.Id))
             .OrderBy(person => person.Age)
             .Select(person => person.Name)

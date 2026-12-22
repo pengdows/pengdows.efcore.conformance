@@ -172,6 +172,18 @@ internal static class FeatureSchema
             entity.Property(probe => probe.Stamp).HasColumnName("stamp");
         });
 
+        // Default column mappings: a function case tests what the provider does with its own mapping of each CLR type.
+        modelBuilder.Entity<FunctionProbe>(entity =>
+        {
+            entity.ToTable("ef10feat_function_probes");
+            entity.HasKey(probe => probe.Id);
+            entity.Property(probe => probe.Id).ValueGeneratedNever();
+            entity.Property(probe => probe.Text).HasMaxLength(100);
+            entity.Property(probe => probe.Word).HasMaxLength(100);
+            entity.Property(probe => probe.Suffix).HasMaxLength(100);
+            entity.Property(probe => probe.Digits).HasMaxLength(100);
+        });
+
         modelBuilder.Entity<CompositeRegion>(entity =>
         {
             entity.ToTable("ef10feat_composite_regions");

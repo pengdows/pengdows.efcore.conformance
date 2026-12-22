@@ -32,9 +32,11 @@ public sealed class OwnedAttributeTests
     }
 
     [Fact]
+    [CapabilityRequirement("json-mapping")]
     [BehavioralCoverage("EF10-OWNED-JSON-GENERIC-DEFAULT-COLUMN", "Microsoft.EntityFrameworkCore.RelationalEntityTypeBuilderExtensions Microsoft.EntityFrameworkCore.Metadata.Builders.OwnedNavigationBuilder<TOwnerEntity, TDependentEntity> ToJson<TOwnerEntity, TDependentEntity>(Microsoft.EntityFrameworkCore.Metadata.Builders.OwnedNavigationBuilder<TOwnerEntity, TDependentEntity> builder) where TOwnerEntity : class where TDependentEntity : class")]
     public void GenericOwnedJson_UsesDefaultContainerColumnName()
     {
+        ProviderTestRuntime.RequireCapability("json-mapping");
         var options = new DbContextOptionsBuilder<ConformanceDbContext>();
         ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
         using var context = new ConformanceDbContext(options.Options);
