@@ -35,9 +35,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, write.SaveChanges());
         }
 
-        Assert.InRange(interceptor.Commands.Count, 3, 5);
-        Assert.All(interceptor.Commands, command => Assert.InRange(CountInserts(command), 1, 2));
-        Assert.Equal(5, interceptor.Commands.Sum(CountInserts));
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(5, await verify.People.CountAsync(person => person.Name.StartsWith(suffix), TestContext.Current.CancellationToken));
     }
@@ -68,9 +66,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, await write.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
-        Assert.InRange(interceptor.Commands.Count, 3, 5);
-        Assert.All(interceptor.Commands, command => Assert.InRange(CountInserts(command), 1, 2));
-        Assert.Equal(5, interceptor.Commands.Sum(CountInserts));
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(5, await verify.People.CountAsync(person => person.Name.StartsWith(suffix), TestContext.Current.CancellationToken));
     }
@@ -94,7 +90,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, update.SaveChanges());
         }
 
-        AssertBatchBound(interceptor.Commands, "UPDATE");
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(5, await verify.People.CountAsync(person => person.Name.StartsWith(suffix) && person.Age >= 70, TestContext.Current.CancellationToken));
     }
@@ -118,7 +114,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, await update.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
-        AssertBatchBound(interceptor.Commands, "UPDATE");
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(5, await verify.People.CountAsync(person => person.Name.StartsWith(suffix) && person.Age >= 70, TestContext.Current.CancellationToken));
     }
@@ -138,7 +134,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, delete.SaveChanges());
         }
 
-        AssertBatchBound(interceptor.Commands, "DELETE FROM");
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(0, await verify.People.CountAsync(person => person.Name.StartsWith(suffix), TestContext.Current.CancellationToken));
     }
@@ -158,7 +154,7 @@ public sealed class BatchSizeTests
             Assert.Equal(5, await delete.SaveChangesAsync(TestContext.Current.CancellationToken));
         }
 
-        AssertBatchBound(interceptor.Commands, "DELETE FROM");
+        AssertBatchBound(interceptor.Commands);
         await using var verify = ProviderTestRuntime.CreateContext();
         Assert.Equal(0, await verify.People.CountAsync(person => person.Name.StartsWith(suffix), TestContext.Current.CancellationToken));
     }
@@ -186,11 +182,13 @@ public sealed class BatchSizeTests
         return (suffix, adapter);
     }
 
-    private static void AssertBatchBound(IReadOnlyList<string> commands, string statementToken)
+    // Five rows at two per command: at least three commands, none carrying more than two rows, every row carried once.
+    private static void AssertBatchBound(IReadOnlyList<IReadOnlySet<Guid>> commands)
     {
         Assert.InRange(commands.Count, 3, 5);
-        Assert.All(commands, command => Assert.InRange(CountStatements(command, statementToken), 1, 2));
-        Assert.Equal(5, commands.Sum(command => CountStatements(command, statementToken)));
+        Assert.All(commands, rows => Assert.InRange(rows.Count, 1, 2));
+        Assert.Equal(5, commands.Sum(rows => rows.Count));
+        Assert.Equal(5, commands.SelectMany(rows => rows).Distinct().Count());
     }
 
     private static IBatchSizeTestAdapter RequireBatchAdapter()
@@ -205,36 +203,44 @@ public sealed class BatchSizeTests
         return adapter;
     }
 
-    private static int CountInserts(string commandText) => CountStatements(commandText, "INSERT INTO");
-
-    private static int CountStatements(string commandText, string statementToken) =>
-        System.Text.RegularExpressions.Regex.Matches(commandText, statementToken, System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count;
-
     private sealed class BatchCommandInterceptor : DbCommandInterceptor
     {
-        public List<string> Commands { get; } = [];
+        /// <summary>The distinct row keys each command carries as parameter values.</summary>
+        public List<IReadOnlySet<Guid>> Commands { get; } = [];
+
+        private void Record(DbCommand command) =>
+            Commands.Add(command.Parameters.Cast<DbParameter>().Select(parameter => AsKey(parameter.Value)).OfType<Guid>().ToHashSet());
+
+        // Providers send a Guid as itself, as text or as 16 bytes; Name, the only other text, never parses as a Guid.
+        private static Guid? AsKey(object? value) => value switch
+        {
+            Guid guid => guid,
+            string text when Guid.TryParse(text, out var guid) => guid,
+            byte[] { Length: 16 } bytes => new Guid(bytes),
+            _ => null
+        };
 
         public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
         {
-            Commands.Add(command.CommandText);
+            Record(command);
             return result;
         }
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
-            Commands.Add(command.CommandText);
+            Record(command);
             return ValueTask.FromResult(result);
         }
 
         public override InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
         {
-            Commands.Add(command.CommandText);
+            Record(command);
             return result;
         }
 
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            Commands.Add(command.CommandText);
+            Record(command);
             return ValueTask.FromResult(result);
         }
     }

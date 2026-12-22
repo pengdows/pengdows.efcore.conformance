@@ -17,11 +17,11 @@ public sealed class DuckDbStructScalarFieldTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await context.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS ef10conformanceduckdbstructscalar", cancellationToken);
-        var createScript = context.Database.GenerateCreateScript();
-        Assert.Contains("STRUCT(", createScript, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("metadata", createScript, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("profile", createScript, StringComparison.OrdinalIgnoreCase);
-        await context.Database.ExecuteSqlRawAsync(createScript, cancellationToken);
+        await context.Database.ExecuteSqlRawAsync(context.Database.GenerateCreateScript(), cancellationToken);
+        var columns = await DuckDbCatalog.ColumnsAsync(context, "ef10conformanceduckdbstructscalar", cancellationToken);
+        var metadata = Assert.Contains("metadata", columns);
+        Assert.StartsWith("STRUCT(", metadata, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("profile", metadata, StringComparison.OrdinalIgnoreCase);
 
         context.Rows.Add(new ScalarRow { Id = 1, Code = "A1", Level = 7 });
         await context.SaveChangesAsync(cancellationToken);

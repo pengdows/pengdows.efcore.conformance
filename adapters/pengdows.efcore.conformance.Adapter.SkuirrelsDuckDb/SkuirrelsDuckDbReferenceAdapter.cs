@@ -93,6 +93,7 @@ public sealed class SkuirrelsDuckDbReferenceAdapter : IAdoNetProviderAdapter, IN
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "datetimeoffset-offset-roundtrip",
             "ambient-transactions", "foreign-key-cascade", "filtered-indexes", "json-mapping", "primitive-collections", "parameterized-collection-modes", "least-greatest-functions",
             "migration-rename-index", "migration-check-constraint", "index-schema-metadata",

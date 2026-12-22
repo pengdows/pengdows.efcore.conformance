@@ -28,6 +28,17 @@ Per-test timing is captured around the test method invocation and excludes test 
 
 The inventory generator captures public members from `Microsoft.EntityFrameworkCore`, `Microsoft.EntityFrameworkCore.Abstractions`, `Microsoft.EntityFrameworkCore.Relational`, and `Microsoft.EntityFrameworkCore.Design`. It reads disposition rules from `manifests/efcore-10.json` beside the output file; each non-applicable classification includes its reason. Pass the built relational test assembly as a second inventory argument to link `[BehavioralCoverage]` test contracts to API member families. This family-level link does not claim every overload is independently covered. The runner can execute the shared test project and write JSON and JUnit result reports; test logs and TRX details are sanitized for the configured connection string. Strict runs require adapters to declare every known capability as supported or unsupported. A comparison command classifies matching results as passing on both, candidate-only failures, or failures that also occur on the reference provider.
 
+## Black-box rule
+
+Conformance suites (`EF10.Relational`, `MySql.Behavior`) call public EF Core APIs and compare results, database state and exception types. They don't resolve EF services, read generated SQL, or match exception or log text.
+
+- `tests/BannedSymbols.txt` lists the banned APIs. Using one fails the build (RS0030). `tests/BlackBox.props` applies it; every new suite must import it.
+- `BlackBoxSuiteTests` in `Completeness.Tests` checks that suites set `CommandText` but never read it.
+- One suppression exists, in `ProviderTestRuntime.TranslatedOrRefused`: EF gives a translation refusal no type or code, only a message.
+- `GenerateCreateScript` is allowed for creating a schema, not for asserting on its text.
+
+Tests that need EF services or generated text (design-time code generation, `IMigrator` scripts, query tags in command text) are in `tests/pengdows.efcore.conformance.EF10.Services`. Run that project with the same runner and profiles. Its results are not conformance results.
+
 ## Run the initial tools
 
 ```sh

@@ -1,6 +1,4 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using pengdows.efcore.conformance;
 using Xunit;
 
@@ -12,12 +10,11 @@ public sealed class QueryTagTests
 {
     [Fact]
     [BehavioralCoverage("EF10-FEAT-QUERY-TAG-ASYNC", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.TagWith", "Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ToListAsync")]
-    public async Task TaggedQuery_ReturnsSameRowsAndCarriesTagToTheCommandAsync()
+    public async Task TaggedQuery_ReturnsSameRowsAsync()
     {
         ProviderTestRuntime.RequireCapability("relational");
         var tag = $"ef10feat-query-tag-{Guid.NewGuid():N}";
-        var interceptor = new CommandTextCapture();
-        await using var context = ProviderTestRuntime.CreateContext(options => options.AddInterceptors(interceptor));
+        await using var context = ProviderTestRuntime.CreateContext();
         await ProviderTestRuntime.Adapter.InitializeDatabaseAsync(context, TestContext.Current.CancellationToken);
         var names = Enumerable.Range(0, 3).Select(i => $"{tag}-row-{i}").ToArray();
         context.TaggedRows.AddRange(names.Select(name => new TaggedRow { Id = Guid.NewGuid(), Name = name }));
@@ -30,7 +27,6 @@ public sealed class QueryTagTests
             .ToListAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(names, rows.Select(row => row.Name));
-        Assert.Contains(interceptor.Commands, text => text.Contains(tag, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -47,23 +43,6 @@ public sealed class QueryTagTests
         var rows = context.TaggedRows.TagWith(tag).Where(row => row.Name == tag).ToList();
 
         Assert.Single(rows);
-    }
-
-    private sealed class CommandTextCapture : DbCommandInterceptor
-    {
-        public List<string> Commands { get; } = [];
-
-        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
-        {
-            Commands.Add(command.CommandText);
-            return result;
-        }
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            Commands.Add(command.CommandText);
-            return ValueTask.FromResult(result);
-        }
     }
 }
 

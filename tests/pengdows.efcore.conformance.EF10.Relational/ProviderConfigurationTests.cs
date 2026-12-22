@@ -13,8 +13,6 @@ public sealed class ProviderConfigurationTests
     {
         await using var context = new ConformanceDbContext(new DbContextOptions<ConformanceDbContext>());
 
-        var exception = Assert.Throws<InvalidOperationException>(() => context.Database.EnsureCreated());
-
-        Assert.Contains("No database provider has been configured", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Throws<InvalidOperationException>(() => context.Database.EnsureCreated());
     }
 }

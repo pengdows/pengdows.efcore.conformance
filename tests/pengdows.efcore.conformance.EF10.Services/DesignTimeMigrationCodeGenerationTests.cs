@@ -12,11 +12,12 @@ using Microsoft.Extensions.DependencyInjection;
 using System.IO;
 using System.Reflection;
 using pengdows.efcore.conformance;
+using pengdows.efcore.conformance.EF10.Relational;
 using Xunit;
 
-namespace pengdows.efcore.conformance.EF10.Relational;
+namespace pengdows.efcore.conformance.EF10.Services;
 
-[Collection(RelationalTestCollection.Name)]
+[Collection(ServiceTestCollection.Name)]
 public sealed class DesignTimeMigrationCodeGenerationTests
 {
     [Fact]

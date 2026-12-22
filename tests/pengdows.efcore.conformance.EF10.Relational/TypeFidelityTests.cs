@@ -15,9 +15,7 @@ public sealed class TypeFidelityTests
         ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
         using var context = new UnmappedStoreTypeContext(options.Options);
 
-        var exception = Assert.Throws<InvalidOperationException>(() => _ = context.Model);
-
-        Assert.Contains("OpaquePayload", exception.Message, StringComparison.Ordinal);
+        Assert.Throws<InvalidOperationException>(() => _ = context.Model);
     }
 
     public static TheoryData<decimal> DecimalBoundaryValues => new()

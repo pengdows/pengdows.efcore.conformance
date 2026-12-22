@@ -52,6 +52,7 @@ public sealed class PengdowsMySqlAdapter : IAdoNetProviderAdapter, INativeTypeMa
     private static readonly ProviderCapabilities DeclaredCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "relational", "foreign-key-cascade", "transactions", "ambient-transactions", "savepoints", "migrations",
             "migration-rename-index", "migration-check-constraint", "index-schema-metadata", "schema-comments",
             "migration-add-constraint-operations", "case-insensitive-collation", "index-sort-metadata",

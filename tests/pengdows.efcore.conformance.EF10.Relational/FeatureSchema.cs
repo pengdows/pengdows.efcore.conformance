@@ -54,7 +54,8 @@ internal static class FeatureSchema
             entity.Property(measurement => measurement.Area)
                 .HasColumnName("area")
                 .ValueGeneratedOnAddOrUpdate()
-                .HasComputedColumnSql("width * height", stored: true);
+                // PostgreSQL 17 has only stored generated columns; DuckDB has only virtual ones. The observed value is the same.
+                .HasComputedColumnSql("width * height", stored: ProviderTestRuntime.Adapter.Capabilities.Supports("stored-computed-columns"));
         });
 
         modelBuilder.Entity<TaggedRow>(entity =>

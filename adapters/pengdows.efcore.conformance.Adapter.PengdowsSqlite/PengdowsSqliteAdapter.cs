@@ -13,6 +13,7 @@ public sealed class PengdowsSqliteAdapter : IAdoNetProviderAdapter, IExternalCon
     private static readonly ProviderCapabilities SupportedCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "relational", "foreign-key-cascade",
             "transactions", "isolation-serializable", "datetimeoffset-offset-roundtrip",
             "savepoints",

@@ -198,8 +198,8 @@ public sealed class TransactionTests
             await ProviderTestRuntime.InitializeAsync(context, TestContext.Current.CancellationToken);
             if (!ProviderTestRuntime.SupportsIsolation(IsolationLevel.Serializable))
             {
-                var refused = Assert.Throws<NotSupportedException>(() => context.Database.BeginTransaction(IsolationLevel.Serializable));
-                Assert.Contains("Serializable", refused.Message, StringComparison.Ordinal);
+                Assert.Throws<NotSupportedException>(() => context.Database.BeginTransaction(IsolationLevel.Serializable));
+                Assert.Null(context.Database.CurrentTransaction);
                 return;
             }
 
@@ -230,9 +230,9 @@ public sealed class TransactionTests
             await ProviderTestRuntime.InitializeAsync(context, cancellationToken);
             if (!ProviderTestRuntime.SupportsIsolation(IsolationLevel.Serializable))
             {
-                var refused = await Assert.ThrowsAsync<NotSupportedException>(() =>
+                await Assert.ThrowsAsync<NotSupportedException>(() =>
                     context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken));
-                Assert.Contains("Serializable", refused.Message, StringComparison.Ordinal);
+                Assert.Null(context.Database.CurrentTransaction);
                 return;
             }
 

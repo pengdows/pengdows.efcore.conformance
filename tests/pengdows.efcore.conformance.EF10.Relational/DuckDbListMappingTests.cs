@@ -17,9 +17,8 @@ public sealed class DuckDbListMappingTests
         {
             var cancellationToken = TestContext.Current.CancellationToken;
             await context.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS ef10conformanceduckdblist", cancellationToken);
-            var createScript = context.Database.GenerateCreateScript();
-            Assert.Contains("INTEGER[]", createScript, StringComparison.OrdinalIgnoreCase);
-            await context.Database.ExecuteSqlRawAsync(createScript, cancellationToken);
+            await context.Database.ExecuteSqlRawAsync(context.Database.GenerateCreateScript(), cancellationToken);
+            Assert.Contains("INTEGER[]", await DuckDbCatalog.ColumnTypesAsync(context, "ef10conformanceduckdblist", cancellationToken));
 
             context.Rows.AddRange(
                 new ListRow { Id = 1, Values = [int.MinValue, 3, 42, int.MaxValue] },

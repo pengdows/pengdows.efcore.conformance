@@ -13,6 +13,7 @@ public sealed class PengdowsSqlServerAdapter : IAdoNetProviderAdapter, IParamete
     private static readonly ProviderCapabilities DeclaredCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "relational", "foreign-key-cascade", "transactions", "ambient-transactions", "savepoints", "migrations", "filtered-indexes",
             "json-mapping", "raw-sql", "execute-update", "execute-delete", "primitive-collections",
             "external-connection", "parameterized-collection-modes", "least-greatest-functions",

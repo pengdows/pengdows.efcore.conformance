@@ -595,13 +595,6 @@
       "testContractIds": [
         "EF10-COMMENT-ATTRIBUTE-SCHEMA",
         "EF10-DB-FUNCTION-SCHEMA-ASYNC",
-        "EF10-DESIGN-MIGRATION-CODE-GENERATION",
-        "EF10-DESIGN-REVERSE-ENGINEERING-MODEL",
-        "EF10-DESIGN-COMPILED-MODEL-CODE-GENERATION",
-        "EF10-MIGRATION-SCRIPT-APPLY-SYNC",
-        "EF10-MIGRATION-SCRIPT-APPLY-ASYNC",
-        "EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-SYNC",
-        "EF10-MIGRATION-IDEMPOTENT-SCRIPT-DISPOSITION-ASYNC",
         "EF10-MIGRATION-DATABASE-COLLATION",
         "EF10-MIGRATION-SEQUENCE-OPERATIONS",
         "EF10-MIGRATIONS-ADD-CONSTRAINTS-ASYNC",
@@ -614,7 +607,7 @@
         "EF10-MIGRATIONS-SET-DEFAULT-SYNC"
       ],
       "tests": [
-        "Generates, compiles, initializes, and uses a compiled model through public design-time services; applies ordinary generated migration scripts through ADO.NET and verifies the declared refusal of unsupported idempotent scripts."
+        "Applies migrations through Database.Migrate and checks schema, data and history. Design-time code generation and IMigrator scripts need EF services, so they run in pengdows.efcore.conformance.EF10.Services and are not counted here."
       ]
     },
     {

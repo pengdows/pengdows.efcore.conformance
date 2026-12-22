@@ -93,6 +93,7 @@ public sealed class DuckDbReferenceAdapter : IAdoNetProviderAdapter, INativeType
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "datetimeoffset-offset-roundtrip",
             "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes", "parameterized-collection-modes",
             "migration-rename-index", "migration-check-constraint", "index-schema-metadata",

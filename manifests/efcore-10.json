@@ -212,6 +212,16 @@
       "reason": "These are EF Core model metadata APIs. Provider conformance is checked through the configured model's observable schema, query, migration, and persistence behavior instead of direct metadata inspection."
     },
     {
+      "selectorPrefix": "Microsoft.EntityFrameworkCore.Migrations.Design.",
+      "disposition": "not-applicable-with-rationale",
+      "reason": "These APIs are reached only through EF's design-time services, so a black-box test can't call them. pengdows.efcore.conformance.EF10.Services exercises them; its results are not counted as conformance."
+    },
+    {
+      "selectorPrefix": "Microsoft.EntityFrameworkCore.ScaffoldingModelExtensions",
+      "disposition": "not-applicable-with-rationale",
+      "reason": "These APIs are reached only through EF's design-time services, so a black-box test can't call them. pengdows.efcore.conformance.EF10.Services exercises them; its results are not counted as conformance."
+    },
+    {
       "selectorPrefix": "Microsoft.EntityFrameworkCore.Scaffolding.",
       "disposition": "not-applicable-with-rationale",
       "reason": "These are design-time reverse-engineering APIs. They are outside the relational runtime provider contract tested by this suite."

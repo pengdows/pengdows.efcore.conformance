@@ -166,7 +166,8 @@ public sealed record ProviderCapabilities(
         "schema-qualified-functions",
         "native-type-fidelity",
         "idempotent-migration-scripts",
-        "datetimeoffset-offset-roundtrip"
+        "datetimeoffset-offset-roundtrip",
+        "stored-computed-columns"
     };
 
     public IReadOnlyList<string> UndeclaredFeatures => KnownFeatures

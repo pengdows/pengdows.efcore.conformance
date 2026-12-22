@@ -95,6 +95,7 @@ public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeM
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "stored-computed-columns",
             "isolation-serializable", "datetimeoffset-offset-roundtrip", "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes", "json-mapping", "primitive-collections",
             "least-greatest-functions", "migration-rename-index", "migration-check-constraint",
             "index-schema-metadata", "migration-add-constraint-operations",

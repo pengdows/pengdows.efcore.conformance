@@ -18,9 +18,9 @@ public sealed class DuckDbStructMappingTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await context.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS ef10conformanceduckdbstructgenerated", cancellationToken);
-        var createScript = context.Database.GenerateCreateScript();
-        Assert.Contains("STRUCT(", createScript, StringComparison.OrdinalIgnoreCase);
-        await context.Database.ExecuteSqlRawAsync(createScript, cancellationToken);
+        await context.Database.ExecuteSqlRawAsync(context.Database.GenerateCreateScript(), cancellationToken);
+        Assert.Contains(await DuckDbCatalog.ColumnTypesAsync(context, "ef10conformanceduckdbstructgenerated", cancellationToken),
+            type => type.StartsWith("STRUCT(", StringComparison.OrdinalIgnoreCase));
 
         var row = new GeneratedRow
         {
@@ -55,10 +55,9 @@ public sealed class DuckDbStructMappingTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         await context.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS ef10conformancestructmapping", cancellationToken);
-        var createScript = context.Database.GenerateCreateScript();
-        Assert.Contains("STRUCT(", createScript, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("road", createScript, StringComparison.OrdinalIgnoreCase);
-        await context.Database.ExecuteSqlRawAsync(createScript, cancellationToken);
+        await context.Database.ExecuteSqlRawAsync(context.Database.GenerateCreateScript(), cancellationToken);
+        Assert.Contains(await DuckDbCatalog.ColumnTypesAsync(context, "ef10conformancestructmapping", cancellationToken),
+            type => type.StartsWith("STRUCT(", StringComparison.OrdinalIgnoreCase) && type.Contains("road", StringComparison.OrdinalIgnoreCase));
 
         context.Rows.Add(new StructRow
         {

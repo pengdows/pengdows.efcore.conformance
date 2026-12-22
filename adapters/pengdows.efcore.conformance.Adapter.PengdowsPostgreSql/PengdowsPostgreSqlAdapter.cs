@@ -136,6 +136,8 @@ public sealed class PengdowsPostgreSqlAdapter : IAdoNetProviderAdapter, INativeT
     private static readonly ProviderCapabilities DeclaredCapabilities = new(
         new HashSet<string>(StringComparer.Ordinal)
         {
+            "isolation-serializable", "idempotent-migration-scripts",
+            "stored-computed-columns",
             "relational", "foreign-key-cascade", "transactions", "ambient-transactions", "savepoints", "migrations",
             "filtered-indexes", "json-mapping", "raw-sql", "execute-update", "execute-delete",
             "primitive-collections", "external-connection", "parameterized-collection-modes",

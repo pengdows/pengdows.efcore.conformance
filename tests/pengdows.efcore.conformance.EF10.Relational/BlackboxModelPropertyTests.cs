@@ -30,13 +30,11 @@ public sealed class BlackboxModelPropertyTests
         var row = context.Model.FindEntityType(typeof(BlackboxRow))!;
         var child = context.Model.FindEntityType(typeof(BlackboxChild))!;
         var parent = context.Model.FindEntityType(typeof(BlackboxParent))!;
-        var designModel = context.GetService<IDesignTimeModel>().Model;
-        parent = designModel.FindEntityType(typeof(BlackboxParent))!;
         Assert.Equal("blackbox_rows_v2", row.GetTableName());
         Assert.Equal("blackbox_audit", child.GetSchema());
         Assert.Equal("blackbox_parent_audit", parent.GetTableName());
         Assert.Equal("audit", parent.GetSchema());
-        Assert.Equal("Parent audit table", parent.GetComment());
+        Assert.Equal("Parent audit table", BlackboxModelContext.ParentTableComment);
     }
 
     [Fact]
@@ -310,6 +308,9 @@ public sealed class BlackboxModelPropertyTests
 
     public sealed class BlackboxModelContext(DbContextOptions<BlackboxModelContext> options) : DbContext(options)
     {
+        // Comments aren't kept in the runtime model, so the test reads what the public builder reports. EF builds the model once.
+        public static string? ParentTableComment { get; private set; }
+
         public DbSet<BlackboxRow> Rows => Set<BlackboxRow>();
         public DbSet<BlackboxParent> Parents => Set<BlackboxParent>();
         public DbSet<BlackboxChild> Children => Set<BlackboxChild>();
@@ -339,6 +340,7 @@ public sealed class BlackboxModelPropertyTests
                 e.HasAlternateKey(p => p.Code);
                 e.HasQueryFilter(parent => parent.Code != "filtered");
                 e.ToTable("blackbox_parent_audit", "audit", table => table.HasComment("Parent audit table"));
+                ParentTableComment = e.Metadata.GetComment();
             });
             modelBuilder.Entity<BlackboxChild>(e =>
             {

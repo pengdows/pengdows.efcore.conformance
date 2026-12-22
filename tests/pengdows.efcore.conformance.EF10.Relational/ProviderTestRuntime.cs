@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using System.ComponentModel;
 using System.Data.Common;
 using pengdows.efcore.conformance;
@@ -164,7 +165,9 @@ internal static class ProviderTestRuntime
             assertResult(query());
             return true;
         }
+#pragma warning disable RS0030 // EF gives a translation refusal no type or code of its own; any other InvalidOperationException must still fail.
         catch (InvalidOperationException ex) when (ex.Message.Contains("could not be translated", StringComparison.Ordinal))
+#pragma warning restore RS0030
         {
             return false;
         }
@@ -1042,19 +1045,41 @@ internal sealed class ConventionBuilderProbeContext : DbContext
         var label = entity.Property(row => row.Label);
         label.HasDefaultValue("label default");
         label.HasComment("Fluent label comment");
-        var conventionProperty = ((IInfrastructure<IConventionPropertyBuilder>)label).Instance;
-        conventionProperty.HasComment("Convention label comment", fromDataAnnotation: true);
-        conventionProperty.HasDefaultValue("convention label default", fromDataAnnotation: true);
-        conventionProperty.HasColumnName("label_name", fromDataAnnotation: true);
-        var storeObject = StoreObjectIdentifier.Table("ef10conformance_conventionprobe", "probe");
-        conventionProperty.HasColumnName("label_name", storeObject, fromDataAnnotation: true);
-        ((IInfrastructure<IConventionEntityTypeBuilder>)entity).Instance.ToTable("ef10conformance_conventionprobe", "probe", fromDataAnnotation: true);
         var index = entity.HasIndex(row => row.Label);
         index.HasDatabaseName("ix_convention_label");
         index.HasFilter("label_name <> ''");
-        var conventionIndex = ((IInfrastructure<IConventionIndexBuilder>)index).Instance;
-        conventionIndex.HasDatabaseName("ix_convention_label", fromDataAnnotation: true);
-        conventionIndex.HasFilter("label_name IS NOT NULL", fromDataAnnotation: true);
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.Conventions.Add(_ => new ConventionBuilderProbeConvention());
+}
+
+/// <summary>
+///     Uses the convention builders the way an application does, from a convention it registers. Each value it sets with lower
+///     precedence must lose to the fluent one.
+/// </summary>
+internal sealed class ConventionBuilderProbeConvention : IModelFinalizingConvention
+{
+    // The runtime model drops comments and defaults, so the convention records what the public metadata reports.
+    public static string? LabelComment { get; private set; }
+
+    public static object? LabelDefault { get; private set; }
+
+    public void ProcessModelFinalizing(IConventionModelBuilder modelBuilder, IConventionContext<IConventionModelBuilder> context)
+    {
+        var entity = modelBuilder.Metadata.FindEntityType(typeof(ConventionBuilderProbe))!;
+        var label = entity.FindProperty(nameof(ConventionBuilderProbe.Label))!;
+        label.Builder.HasComment("Convention label comment", fromDataAnnotation: true);
+        label.Builder.HasDefaultValue("convention label default", fromDataAnnotation: true);
+        label.Builder.HasColumnName("label_name", fromDataAnnotation: true);
+        var storeObject = StoreObjectIdentifier.Table("ef10conformance_conventionprobe", "probe");
+        label.Builder.HasColumnName("label_name", storeObject, fromDataAnnotation: true);
+        entity.Builder.ToTable("ef10conformance_conventionprobe", "probe", fromDataAnnotation: true);
+        var index = entity.GetIndexes().Single();
+        index.Builder.HasDatabaseName("ix_convention_label", fromDataAnnotation: true);
+        index.Builder.HasFilter("label_name IS NOT NULL", fromDataAnnotation: true);
+        LabelComment = label.GetComment();
+        LabelDefault = label.GetDefaultValue();
     }
 }
 

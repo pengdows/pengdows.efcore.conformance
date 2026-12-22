@@ -1,0 +1,7 @@
+<Project>
+  <!-- Black-box suites: only public EF calls and observable results. RS0030 is an error through TreatWarningsAsErrors. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+  </ItemGroup>
+</Project>

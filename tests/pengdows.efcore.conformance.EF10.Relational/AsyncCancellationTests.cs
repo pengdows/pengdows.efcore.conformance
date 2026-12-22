@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
 using pengdows.efcore.conformance;
 using Xunit;
 
@@ -102,11 +100,9 @@ public sealed class AsyncCancellationTests
 
     private static async Task DropCancellationTableAsync(CancellationContext context, CancellationToken cancellationToken)
     {
-        await context.Database.OpenConnectionAsync(cancellationToken);
-        var helper = context.GetService<ISqlGenerationHelper>();
-        await using var command = context.Database.GetDbConnection().CreateCommand();
-        command.CommandText = $"DROP TABLE IF EXISTS {helper.DelimitIdentifier(CancellationTable)}";
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        // The name is generated here from lower-case letters, digits and underscores, so it needs no quoting on any engine.
+        var sql = $"DROP TABLE IF EXISTS {CancellationTable}";
+        await context.Database.ExecuteSqlRawAsync(sql, cancellationToken);
     }
 
     private sealed class CancellationContext(DbContextOptions<CancellationContext> options) : DbContext(options)

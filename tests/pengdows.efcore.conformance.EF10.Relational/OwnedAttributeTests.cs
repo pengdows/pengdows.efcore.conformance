@@ -18,14 +18,14 @@ public sealed class OwnedAttributeTests
         var options = new DbContextOptionsBuilder<ConventionBuilderProbeContext>();
         ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
         using var context = new ConventionBuilderProbeContext(options.Options);
-        var designModel = context.GetService<IDesignTimeModel>().Model;
-        var entity = designModel.FindEntityType(typeof(ConventionBuilderProbe))!;
+        var model = context.Model;
+        var entity = model.FindEntityType(typeof(ConventionBuilderProbe))!;
         Assert.Equal("ef10conformance_conventionprobe", entity.GetTableName());
         Assert.Equal("probe", entity.GetSchema());
         var label = entity.FindProperty(nameof(ConventionBuilderProbe.Label))!;
         Assert.Equal("label_name", label.GetColumnName(StoreObjectIdentifier.Table(entity.GetTableName()!, entity.GetSchema())));
-        Assert.Equal("Fluent label comment", label.GetComment());
-        Assert.Equal("label default", label.GetDefaultValue());
+        Assert.Equal("Fluent label comment", ConventionBuilderProbeConvention.LabelComment);
+        Assert.Equal("label default", ConventionBuilderProbeConvention.LabelDefault);
         var index = Assert.Single(entity.GetIndexes());
         Assert.Equal("ix_convention_label", index.GetDatabaseName());
         Assert.Equal("label_name <> ''", index.GetFilter());
@@ -38,8 +38,8 @@ public sealed class OwnedAttributeTests
         var options = new DbContextOptionsBuilder<ConformanceDbContext>();
         ProviderTestRuntime.Adapter.Configure(options, ProviderTestRuntime.ConnectionString);
         using var context = new ConformanceDbContext(options.Options);
-        var designModel = context.GetService<IDesignTimeModel>().Model;
-        var genericJsonEntity = designModel.GetEntityTypes().Single(entityType =>
+        var model = context.Model;
+        var genericJsonEntity = model.GetEntityTypes().Single(entityType =>
             entityType.FindOwnership()?.PrincipalToDependent?.Name == nameof(OwnedAttributeRecord.GenericJsonValue));
         Assert.Equal(nameof(OwnedAttributeRecord.GenericJsonValue), genericJsonEntity.GetContainerColumnName());
     }

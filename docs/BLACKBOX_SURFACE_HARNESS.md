@@ -13,6 +13,7 @@ infrastructure error and uncovered work.
 - A case has one of two oracles. **Declared**: EF documents the answer, so the case asserts it. **Differential**: EF defines no
   single answer, so the case records the output on every provider and a divergence is a finding.
 - Sync and async variants run independently. An overload runs as its own case.
+- The build enforces these rules; see "Black-box rule" in `README.md`.
 
 ## Scope
 
