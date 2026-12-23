@@ -91,17 +91,17 @@ public sealed class PengdowsDuckDbAdapter : IAdoNetProviderAdapter, INativeTypeM
         {
             "relational", "transactions", "migrations", "raw-sql", "execute-update",
             "execute-delete", "external-connection", "parameterized-collection-modes", "native-type-fidelity",
-            "case-insensitive-collation", "schema-comments"
+            "case-insensitive-collation", "schema-comments", "json-mapping", "primitive-collections",
+            "least-greatest-functions", "index-schema-metadata", "schema-qualified-functions", "idempotent-migration-scripts"
         },
         new HashSet<string>(StringComparer.Ordinal)
         {
             "stored-computed-columns",
-            "isolation-serializable", "datetimeoffset-offset-roundtrip", "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes", "json-mapping", "primitive-collections",
-            "least-greatest-functions", "migration-rename-index", "migration-check-constraint",
-            "index-schema-metadata", "migration-add-constraint-operations",
+            "isolation-serializable", "datetimeoffset-offset-roundtrip", "ambient-transactions", "foreign-key-cascade", "savepoints", "filtered-indexes",
+            "migration-rename-index", "migration-check-constraint",
+            "migration-add-constraint-operations",
             "migration-set-default", "index-sort-metadata", "sequences",
-            "schemas", "database-collation-migration", "schema-qualified-functions",
-            "idempotent-migration-scripts"
+            "schemas", "database-collation-migration"
         });
 
     public string Name => "pengdows.efcore.adonet DuckDB";

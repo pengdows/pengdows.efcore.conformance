@@ -212,13 +212,12 @@ public sealed class ComplexTypeTests
         await using var query = ProviderTestRuntime.CreateContext();
         var actual = await query.OptionalComplexRecords.AsNoTracking()
             .Where(record => records.Select(seed => seed.Id).Contains(record.Id))
-            .OrderBy(record => record.Id)
             .Select(record => new OptionalAddressResult(record.Id, record.BillingAddress == null ? null : record.BillingAddress.Street, record.BillingAddress == null ? null : record.BillingAddress.City))
             .ToArrayAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(
             records.OrderBy(record => record.Id).Select(record => new OptionalAddressResult(record.Id, record.BillingAddress?.Street, record.BillingAddress?.City)).ToArray(),
-            actual);
+            actual.OrderBy(result => result.Id).ToArray());
     }
 
     [Fact]
@@ -231,13 +230,12 @@ public sealed class ComplexTypeTests
         await using var query = ProviderTestRuntime.CreateContext();
         var actual = query.OptionalComplexRecords.AsNoTracking()
             .Where(record => records.Select(seed => seed.Id).Contains(record.Id))
-            .OrderBy(record => record.Id)
             .Select(record => new OptionalAddressResult(record.Id, record.BillingAddress == null ? null : record.BillingAddress.Street, record.BillingAddress == null ? null : record.BillingAddress.City))
             .ToArray();
 
         Assert.Equal(
             records.OrderBy(record => record.Id).Select(record => new OptionalAddressResult(record.Id, record.BillingAddress?.Street, record.BillingAddress?.City)).ToArray(),
-            actual);
+            actual.OrderBy(result => result.Id).ToArray());
     }
 
     [Fact]
